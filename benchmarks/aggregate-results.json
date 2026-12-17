@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "extractor_version": "aw_lint 0.2.0",
+  "corpus_description": "Anonymized descriptive style profile across 13 full-text LaTeX manuscripts (100,188 prose words) in mathematical statistics, high-dimensional inference, and uncertainty quantification (Annals of Statistics, JASA, Biometrika, JMLR, SIAM/ASA JUQ, and statistical theory preprints).",
+  "overall": {
+    "manuscript_count": 13,
+    "pooled_prose_words": 100188,
+    "pooled_words_per_heading": 314.1,
+    "pooled_semicolons_per_1k": 2.9,
+    "pooled_emdashes_per_1k": 0.08,
+    "zero_subsubsection_papers": 10,
+    "zero_paragraph_heading_papers": 10,
+    "zero_emdash_papers": 10,
+    "paper_level_words_per_heading": {
+      "n": 13,
+      "mean": 375.83,
+      "median": 355.9,
+      "q1": 236.1,
+      "q3": 453.6,
+      "iqr": 217.5,
+      "min": 206.9,
+      "max": 738.6
+    },
+    "paper_level_semicolons_per_1k": {
+      "n": 13,
+      "mean": 2.6,
+      "median": 2.33,
+      "q1": 1.73,
+      "q3": 3.61,
+      "iqr": 1.88,
+      "min": 0.44,
+      "max": 5.85
+    },
+    "paper_level_emdashes_per_1k": {
+      "n": 13,
+      "mean": 0.05,
+      "median": 0.0,
+      "q1": 0.0,
+      "q3": 0.0,
+      "iqr": 0.0,
+      "min": 0.0,
+      "max": 0.3
+    },
+    "paper_level_mean_sentence_words": {
+      "n": 13,
+      "mean": 16.08,
+      "median": 15.53,
+      "q1": 14.57,
+      "q3": 17.01,
+      "iqr": 2.44,
+      "min": 13.06,
+      "max": 20.81
+    }
+  },
+  "by_subfield": {
+    "uq_and_kernel_methods": {
+      "manuscript_count": 7,
+      "pooled_prose_words": 49180,
+      "pooled_words_per_heading": 279.4,
+      "pooled_semicolons_per_1k": 2.22,
+      "pooled_emdashes_per_1k": 0.08,
+      "zero_subsubsection_papers": 5,
+      "zero_paragraph_heading_papers": 6,
+      "zero_emdash_papers": 5,
+      "paper_level_words_per_heading": {
+        "n": 7,
+        "mean": 306.16,
+        "median": 338.0,
+        "q1": 231.35,
+        "q3": 366.2,
+        "iqr": 134.85,
+        "min": 217.0,
+        "max": 393.0
+      },
+      "paper_level_semicolons_per_1k": {
+        "n": 7,
+        "mean": 2.05,
+        "median": 1.92,
+        "q1": 1.11,
+        "q3": 3.08,
+        "iqr": 1.97,
+        "min": 0.44,
+        "max": 3.61
+      },
+      "paper_level_emdashes_per_1k": {
+        "n": 7,
+        "mean": 0.06,
+        "median": 0.0,
+        "q1": 0.0,
+        "q3": 0.09,
+        "iqr": 0.09,
+        "min": 0.0,
+        "max": 0.23
+      },
+      "paper_level_mean_sentence_words": {
+        "n": 7,
+        "mean": 15.65,
+        "median": 15.02,
+        "q1": 14.75,
+        "q3": 16.3,
+        "iqr": 1.56,
+        "min": 14.27,
+        "max": 18.15
+      }
+    },
+    "high_dim_and_multiple_testing": {
+      "manuscript_count": 6,
+      "pooled_prose_words": 51008,
+      "pooled_words_per_heading": 356.7,
+      "pooled_semicolons_per_1k": 3.57,
+      "pooled_emdashes_per_1k": 0.08,
+      "zero_subsubsection_papers": 5,
+      "zero_paragraph_heading_papers": 4,
+      "zero_emdash_papers": 5,
+      "paper_level_words_per_heading": {
+        "n": 6,
+        "mean": 457.12,
+        "median": 466.0,
+        "q1": 355.12,
+        "q3": 526.77,
+        "iqr": 171.65,
+        "min": 206.9,
+        "max": 738.6
+      },
+      "paper_level_semicolons_per_1k": {
+        "n": 6,
+        "mean": 3.25,
+        "median": 3.09,
+        "q1": 1.98,
+        "q3": 3.86,
+        "iqr": 1.88,
+        "min": 1.73,
+        "max": 5.85
+      },
+      "paper_level_emdashes_per_1k": {
+        "n": 6,
+        "mean": 0.05,
+        "median": 0.0,
+        "q1": 0.0,
+        "q3": 0.0,
+        "iqr": 0.0,
+        "min": 0.0,
+        "max": 0.3
+      },
+      "paper_level_mean_sentence_words": {
+        "n": 6,
+        "mean": 16.57,
+        "median": 15.88,
+        "q1": 14.42,
+        "q3": 18.89,
+        "iqr": 4.47,
+        "min": 13.06,
+        "max": 20.81
+      }
+    }
+  }
+}
