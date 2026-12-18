@@ -5,7 +5,7 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-0.2.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-0.3.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_零第三方依赖-334155?style=flat-square)
 &nbsp;![formats](https://img.shields.io/badge/formats-LaTeX_%C2%B7_Markdown-475569?style=flat-square)
@@ -31,7 +31,7 @@ npx skills add ChaoanLi/academic-writing -g
 1. **表层的“AI 学术八股”疲劳**：百来个词就插一个小标题或 `- **加粗标签**：` 列表；动辄自己造一堆首字母大写复合黑话（如 *"Dual-Stage Synergistic Calibration Paradigm"*）；满篇分号 `;` 与破折号 `—` 硬拼长句；为了“避免重复”把同一个数学对象在 `estimator → approach → procedure → framework` 之间来回换词；句首堆满过度防御的免责铺垫（*"It is worth noting that while our method does not universally..."*），把真正的重点彻底淹没。
 2. **深层的“把逻辑泥潭抛光成丝绒废话”**：市面上的通用 Humanizer 是给博客和营销文案设计的——拿来改理论或方法论文，常会把严谨的统计限定语（`asymptotically pivotal`、`pointwise in \theta`、`suggests` vs. `proves`）一并抹平，甚至悄悄改掉收敛指数或弄丢 `\cite`；更糟糕的是，当某段话其实是因为**符号冲突**、**80 行证明没有路标**、或**实验证据撑不起结论**而说不清楚时，普通 AI 只会用更华丽的套话替你硬圆。
 
-`academic-writing` 将 **Terence Tao、Paul Halmos、Donald Knuth、Scott Aaronson** 的数学与计算机写作准则、**10 万词统计学/UQ 顶刊 LaTeX 语料基准**、**三级结构诊断工作流**与**零依赖 LaTeX/Markdown 词法审计器（`aw_lint`）** 合为一体：**能直接把话说清楚的地方果断去八股；不靠含糊其辞就说不清楚的地方，立刻停下来诊断是该重整符号、拆分引理/加证明路线图、直接收窄过宽结论（0 实验），还是补一个方差对齐的最小压力测试。**
+`academic-writing` 将 **Terence Tao、Paul Halmos、Donald Knuth、Scott Aaronson** 的数学与计算机写作准则、**普林斯顿 Z-Lab 论文写作与图表视觉规范**、**10 万词统计学/UQ 顶刊 LaTeX 语料基准**、**三级结构诊断工作流**与**零依赖 LaTeX/Markdown 词法审计器（`aw_lint`）** 合为一体：**能直接把话说清楚的地方果断去八股；图表字号失调或图注残缺的地方按学术排版标准重整；不靠含糊其辞就说不清楚的地方，立刻停下来诊断是该重整符号、拆分引理/加证明路线图、直接收窄过宽结论（0 实验），还是补一个方差对齐的最小压力测试。**
 
 ## 学术规范与伦理声明
 
@@ -78,12 +78,12 @@ npx skills add ChaoanLi/academic-writing -g
 
 ---
 
-## 核心治理的 12 类学术写作痛点
+## 核心治理的 16 类学术写作与图表排版痛点
 
 | # | 痛点类型 | 典型 AI 草稿毛病 | 校准后的学术表达 |
 |---:|---|---|---|
 | 1 | **小标题与列表碎片化** (`AW301`) | 每 90 词一个 `\subsubsection` 或加粗冒号列表 | 期刊模式下合并为连贯自然段（均值 ~300–460 词/标题），靠主题句自然推进 |
-| 2 | **生造大写黑话** (`AW206`) | *Dual-Regime Variance-Regularized Paradigm* | 使用领域标准小写术语（*the penalized least-squares estimator*）；真正的新方法全篇仅在定义式处用 `\emph{...}` 命名一次 |
+| 2 | **生造大写黑话** (`AW206`) | *Dual-Regime Variance-Regularized Paradigm* | 使用领域标准小写术语（*the penalized least-squares estimator*）；全篇最多只允许一个核心新方法名 |
 | 3 | **技术名词同义词轮换** | *estimator → approach → procedure → framework* | 固定唯一技术指代（全文统一称 *the plug-in estimator `$\hat{\theta}_n$`*），杜绝误导读者 |
 | 4 | **分号链与破折号滥用** (`AW101`–`103`) | 用 `; moreover,` 和 `—` 拼贴松散分句 | 完整英文分句一律改句号；`;` 仅用于多文献引用或紧凑并列数学情形；基本清零破折号 |
 | 5 | **过度防御性清嗓子** (`AW204`) | *It is worth noting that while we do not universally...* | 结论先行、条件定量（*Under Assumptions 1--2, Theorem 1 establishes...*） |
@@ -92,8 +92,12 @@ npx skills add ChaoanLi/academic-writing -g
 | 8 | **数学符号裸开句** (`AW401`) | `$x_i$ denotes the input. $\forall f \in \mathcal{H}$, ...` | `Here $x_i$ denotes the input. For every $f \in \mathcal{H}$, ...`（遵循 Knuth–Halmos 数学英语语法） |
 | 9 | **数学证明易迷失** (`AW501`–`502`) | 一上来 `Let \epsilon > 0` 连推几十行无注释不等式 | 复杂证明开头给出 2–4 句分步路线图与选常数防循环顺序；关键放缩注明定理/不等式名称 |
 | 10 | **引理归属不清** | 借用结论、改编引理与原创结果混写不标来源 | 明确标注 `[Lemma 3.9 of \cite{...}]`（直接引用）、`[Adapted from ...]`（说明放宽了什么条件）或原创 |
-| 11 | **文献堆砌无机制对比** | *Many works study calibration `[3,7,9,12,15]`.* | 按建模机制、假设强弱与代价分组对比，且保证不漏掉任何一个 `\cite` 键 |
+| 11 | **引用语法错乱与无空格粘连** (`AW210`) | `\citep{wahba1990} show that...` 或 `model\citep{...}` | 作主语一律用 `\citet{wahba1990} show that...`（满足删去括号引用仍通顺）；补齐 `model~\citep{...}` 并按机制分组 |
 | 12 | **首句复读标题与自我叙述** (`AW303`) | *In this section, we discuss complexity. The table below...* | 删掉废话开场白，首句直接给出复杂度结论或表格核心数值规律 |
+| 13 | **口语缩写与无引用的“普遍认为”** (`AW208`–`209`) | *It's commonly assumed that... We don't need...* | 全部展开为正式书面语（*it is*、*do not*）；凡声称 *commonly assumed* 必须在同句给出 `\cite` 依据 |
+| 14 | **表格竖线与虚假有效数字** (`AW601`) | `\begin{tabular}{|l|c|}` 配 `83.4217%` | 全面采用 `booktabs` 三线表（零竖线），仅保留有统计意义的有效位数 |
+| 15 | **位图发虚与网页风示意图** (`AW602`) | `.png` 截图、字号忽大忽小全加粗、浅灰 `#64748b` 卡片 | 统一矢量 `.pdf`（或 HTML → 无头 Chrome PDF + `pdfcrop`），纯黑边框高对比度，100% 缩放下 Arial/Helvetica 字号对齐图注，坐标轴整刻度 |
+| 16 | **残缺图注与孤立裸图表** (`AW603`–`605`) | `\caption{Results.}` 或整个小节只放一张表零正文 | **图表自包含扫读测试**：`\captionsetup{font=footnotesize}` 写清设定与核心结论，所有图表正文必有 `\ref`，诚实展示失败案例 |
 
 ---
 
@@ -123,9 +127,15 @@ Section 5 这段 simulation 讨论我写得比较心虚、废话很多。请用 
 并且绝对不要改动 % aw:protect-begin 到 % aw:protect-end 之间我合作者写的段落。
 ```
 
-### 5. 只读体检模式（不改文件，只出定位报告）
+### 5. 投稿 / 传 arXiv 前的图表、图注与引用语法专项体检
 ```text
-用 academic-writing 的只读审查模式扫描 main.tex（开启 --follow-inputs），按文件与行号列出最需要优先处理的表达、符号冲突、证明路标和证据缺口，不要直接改文件。
+用 academic-writing（结合 references/figures-and-tables.md）全面检查 main.tex（开启 --follow-inputs）里的所有图表、图注和文献引用。
+按“自包含扫读测试”改写过短的 \caption，排查带竖线的表格、.png 位图、未被引用的浮动体、\citet 与 \citep 混用和漏空格问题，并提醒传 arXiv 前需要清理的注释残留。
+```
+
+### 6. 只读体检模式（不改文件，只出定位报告）
+```text
+用 academic-writing 的只读审查模式扫描 main.tex（开启 --follow-inputs），按文件与行号列出最需要优先处理的表达、符号冲突、证明路标、图表规范和证据缺口，不要直接改文件。
 ```
 
 ---
@@ -147,7 +157,7 @@ Section 5 这段 simulation 讨论我写得比较心虚、废话很多。请用 
 
 默认 `stats-journal` 的审查水位参考了数学统计、高维推断与不确定性量化领域 13 篇完整 LaTeX 论文手稿（合计 **100,188 个正文词**，涵盖 *AoS*、*JASA*、*Biometrika*、*JMLR*、*SIAM/ASA JUQ* 等；详见 [`benchmarks/README.md`](benchmarks/README.md) 与 [`references/style-calibration.md`](skills/academic-writing/references/style-calibration.md)，你也可以用自带脚本对自己的历史论文校准个人基线）：
 
-| 统计指标（`aw_lint 0.2.0` 统一词法器） | 论文级中位数（四分位距 IQR） | 语料汇总率（Pooled） | `stats-journal` 审查触发线 |
+| 统计指标（`aw_lint 0.3.0` 统一词法器） | 论文级中位数（四分位距 IQR） | 语料汇总率（Pooled） | `stats-journal` 审查触发线 |
 | :--- | :--- | :--- | :--- |
 | **每个标题平均正文词数** | **355.9**（236.1–453.6） | 314.1 | `< 250` 词/标题 |
 | **完全不使用 `\subsubsection` 的论文比例** | **10 / 13 篇**（77%） | — | 出现 `\subsubsection` |
@@ -240,6 +250,7 @@ The studentized contrast is an asymptotically pivotal quantity under Assumption 
 
 ### 参考来源
 - 数学与计算机科学写作指南：Terence Tao (*Advice on Writing Papers*)、Donald E. Knuth, Tracy Larrabee & Paul M. Roberts (*Mathematical Writing*)、Paul R. Halmos (*How to Write Mathematics*)、Scott Aaronson (*Shtetl-Optimized*)、Simon Peyton Jones 与 Zachary C. Lipton。
+- 课题组论文写作与图表规范：普林斯顿大学刘壮课题组（Zhuang Liu Lab @ Princeton University）开源的 [zlab-princeton-internal/writing-guide](https://github.com/zlab-princeton-internal/writing-guide) 与 [zlab-princeton-internal/figure-guide](https://github.com/zlab-princeton-internal/figure-guide)（图表自包含扫读准则、HTML 转矢量 PDF 示意图美学、`\citet`/`\citep` 引用语法与投稿前打磨清单）。
 - 开源社区参考：[AIScientists-Dev/academic-humanizer](https://github.com/AIScientists-Dev/academic-humanizer)、[blader/humanizer](https://github.com/blader/humanizer) 与 [WenyuChiou/academic-writing-skills](https://github.com/WenyuChiou/academic-writing-skills)。
 - 描述性统计语料基准：基于数学统计与不确定性量化领域 13 篇 LaTeX 论文手稿（合计 100,188 个正文词）统计的匿名章节密度与标点分布汇总基线。
 

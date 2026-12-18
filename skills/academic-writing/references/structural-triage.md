@@ -60,8 +60,9 @@ Defensive hedging in methods or simulation prose often signals an **evidence gap
 - *"Performance is insensitive to the choice of tuning parameter $\lambda$..."* (evaluated at a single tuned or oracle $\lambda$)
 - *"The algorithm is highly scalable to massive datasets..."* (with neither complexity analysis nor runtime timings)
 
-### First question: Do we need an experiment at all? (Allow zero experiments!)
-**Do not propose experiments to fill a quota.** Often the cleanest, fastest fix is **narrowing the prose claim** to match existing evidence (`"Under Gaussian errors, Table 1 shows..."`, `"With \lambda selected by GCV, coverage remains..."`, or acknowledging untested dependence in the Discussion). Propose an experiment **only** when narrowing the claim would leave a core thesis of the paper exposed to an obvious referee objection.
+### First question: Do we need an experiment at all? (Core-claim alignment & zero-experiment option)
+1. **Check alignment with core contributions**: Verify that the majority of experiments directly test the paper's **claimed core contributions** against essential baselines rather than wandering into disconnected side phenomena while leaving a primary claim lightly supported. Also check whether **failure cases or breakdown regimes** are shown honestly (in the main text or Appendix); manuscripts that display only cherry-picked successes lose reviewer trust, especially in generative, vision, or complex modeling tasks.
+2. **Do not propose experiments to fill a quota**: Often the cleanest fix for an over-broad sentence is **narrowing the prose claim** to match existing evidence (`"Under Gaussian errors, Table 1 shows..."`, `"With \lambda selected by GCV, coverage remains..."`, or discussing untested regimes as open extensions). Propose a new experiment **only** when narrowing the claim would weaken a core thesis of the paper.
 
 ### Statistical design rigor when proposing minimal checks (1–3 max)
 Whenever you do propose a supplementary numerical check, make sure its experimental design is statistically sound:

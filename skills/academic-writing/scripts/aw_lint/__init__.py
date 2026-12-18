@@ -1,3 +1,3 @@
-"""LaTeX- and Markdown-aware exposition linter and evidence-preservation checker."""
+"""LaTeX- and Markdown-aware exposition, figure/table, and evidence-preservation linter."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

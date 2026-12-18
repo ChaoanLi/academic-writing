@@ -236,3 +236,92 @@ def test_multifile_follow_inputs_and_traversal_guard(tmp_path: pathlib.Path):
     rep = analyze_documents(docs, p_name, prof, unres)
     assert rep["metrics"]["citations_total"] == 1
     assert any(f["rule_id"] == "AW204" and "intro.tex" in f["path"] for f in rep["findings"])
+
+
+def test_contractions_flagged_without_possessive_or_math_false_positives():
+    tex = r"""
+    \begin{document}
+    Student's $t$-distribution and O'Hagan's Gaussian process prior satisfy $f'(x) > 0$.
+    However, we don't assume normality and it's robust in finite samples.
+    \end{document}
+    """
+    rep = _run_tex(tex)
+    hits = [f["match"].lower() for f in rep["findings"] if f["rule_id"] == "AW208"]
+    assert hits == ["don't", "it's"]
+
+
+def test_unbacked_commonly_assumed_requires_in_sentence_citation():
+    tex = r"""
+    \begin{document}
+    It is commonly assumed that the covariance kernel is stationary.
+    It is widely believed that smoothness governs minimax rates~\citep{wahba1990}.
+    \end{document}
+    """
+    rep = _run_tex(tex)
+    hits = [f for f in rep["findings"] if f["rule_id"] == "AW209"]
+    assert len(hits) == 1
+    assert hits[0]["line"] == 3
+
+
+def test_citation_spacing_and_citep_as_subject_grammar():
+    tex = r"""
+    \begin{document}
+    Prior work~\citep{wahba1990} and \citet{wahba1990} show that splines converge.
+    Spline models\citep{wahba1990} are popular. \citep{wahba1990} show that rates are optimal.
+    \end{document}
+    """
+    rep = _run_tex(tex)
+    hits = [f for f in rep["findings"] if f["rule_id"] == "AW210"]
+    assert len(hits) == 2
+
+
+def test_figure_and_table_craft_rules_aw601_to_aw605():
+    tex = r"""
+    \begin{document}
+    \section{Empirical Study}
+    \subsection{Main Benchmark}
+    As shown in Figure~\ref{fig:clean} and Table~\ref{tab:clean}, the coverage approaches the nominal level across sample sizes.
+    \begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figs/coverage.pdf}
+    \caption{Empirical coverage of the studentized confidence interval across sample sizes and correlation regimes.}
+    \label{fig:clean}
+    \end{figure}
+    \begin{table}[t]
+    \caption{Mean squared error across three designs with standard errors in parentheses.}
+    \label{tab:clean}
+    \begin{tabular}{lcc}
+    Method & Low & High \\
+    \end{tabular}
+    \end{table}
+
+    \subsection{Orphan Float Dump}
+    \begin{table}[h]
+    \caption{Results.}
+    \label{tab:orphan}
+    \begin{tabular}{|l|c|}
+    A & B \\
+    \end{tabular}
+    \end{table}
+    \begin{figure*}[t]
+    \includegraphics{figs/raw_plot.png}
+    \caption{Overview of the two-stage calibration estimator and discrepancy projection.}
+    \label{fig:orphan_png}
+    \end{figure*}
+    \end{document}
+    """
+    rep = _run_tex(tex)
+    by_rule: dict[str, list[dict]] = {}
+    for f in rep["findings"]:
+        by_rule.setdefault(f["rule_id"], []).append(f)
+
+    # Clean figure (.pdf, 13-word caption, referenced) and clean booktabs table produce zero AW6xx hits;
+    # Orphan subsection triggers AW601 (|l|c|), AW602 (.png), AW603 ("Results."), AW604 (2 unreferenced floats), AW605 (float-only subsection).
+    assert len(by_rule.get("AW601", [])) == 1
+    assert len(by_rule.get("AW602", [])) == 1
+    assert "raw_plot.png" in by_rule["AW602"][0]["match"]
+    assert len(by_rule.get("AW603", [])) == 1
+    assert len(by_rule.get("AW604", [])) == 2
+    assert len(by_rule.get("AW605", [])) == 1
+    assert "Orphan Float Dump" in by_rule["AW605"][0]["match"]
+

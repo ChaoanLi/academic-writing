@@ -66,29 +66,32 @@ Infer the profile from `\documentclass` / `.sty` files or user context, and stat
 ## Core editorial principles
 
 Load companion references on demand:
-- Prose, verb-evidence calibration, and anti-cliché rules: [references/editorial-principles.md](references/editorial-principles.md)
+- Prose, verb-evidence calibration, citations, and anti-cliché rules: [references/editorial-principles.md](references/editorial-principles.md)
 - Mathematical grammar, assumptions, and proof exposition: [references/mathematical-exposition.md](references/mathematical-exposition.md)
+- Figures, tables, captions, plots, and visual layout craft: [references/figures-and-tables.md](references/figures-and-tables.md)
 - Notation, proof reorganization, and experiment triage: [references/structural-triage.md](references/structural-triage.md)
-- Descriptive statistics from the 13-paper arXiv reference corpus: [references/style-calibration.md](references/style-calibration.md)
+- Descriptive statistics from the 13-paper LaTeX reference corpus: [references/style-calibration.md](references/style-calibration.md)
 
 ### 1. Epistemic lock (never strengthen claims or invent mathematics)
 - Never upgrade epistemic strength during prose cleanup: `"suggests"` never becomes `"shows"`, `"may"` never becomes `"does"`, `"under our simulation settings"` never becomes universal, `"an upper bound"` never becomes `"the exact rate"`, and `"sufficient"` never becomes `"necessary"`.
 - Preserve legitimate statistical qualifiers (`with probability tending to one`, `conditional on the design`, `up to logarithmic factors`, `pointwise in \theta`, `asymptotically pivotal`, `statistically significant at level \alpha`). Remove only empty throat-clearing (`"It is worth noting that"`, `"It is important to emphasize that"`, `"to some extent"`).
 - Never invent sufficient conditions, proof outlines that do not match the actual steps in the proof, asymptotic constants, or citations to make a paragraph sound complete. Leave a `[Triage]` note instead.
 
-### 2. Cohesive structure over outline fragmentation
-- In journal prose (`stats-journal`, `math-journal`), group related paragraphs under substantive `\section` and `\subsection` headings named after concrete mathematical objects (`Bias and variance`, `Assumptions`, `Asymptotic normality`, `Rejection rule`) rather than rhetorical slogans.
-- Connect paragraphs with causal topic sentences rather than spawning a subheading or bold-colon bullet every 100 words. Delete opening sentences that merely echo the section heading (`"In this subsection, we discuss computational complexity."`).
+### 2. Cohesive structure, paragraph unity, and section flow
+- **Explicit 2–3 sentence core contribution**: Make the paper's primary contribution unmistakable in 2–3 plain sentences in both Abstract and Introduction—never force readers to guess. Keep low-level method weeds (hyperparameters, dataset split versions, unintroduced notation) out of the Introduction.
+- **One point per paragraph**: Aim for substantive 5–8 line paragraphs where a reader can summarize each paragraph in one short sentence. Merge 1–2 line stub paragraphs, split multi-topic walls of text, and apply the exact same paragraph and layout rigor to the Appendix (adding a hyperlinked contents list when an Appendix exceeds ~5 pages, and never leaving an Appendix section as a bare figure/table without prose).
+- **Concise, specific headings**: In journal prose (`stats-journal`, `math-journal`), group related paragraphs under concise `\section` and `\subsection` headings (1–5 words) naming concrete mathematical objects or analytical questions (`Bias and variance`, `Where Does Coverage Degrade?`) rather than vague labels (`Analysis`) or rhetorical slogans. Never leave a lone `\subsection` inside a `\section`.
+- **Conclusions go beyond the Abstract**: Never write a Conclusion that merely paraphrases the Abstract; add synthesis, boundary implications, or concrete open directions (e.g., `Conclusion and Discussion`).
 
-### 3. Fixed technical referents and zero coined buzzwords
-- **No synonym cycling ("elegant variation")**: Once a mathematical object is called `the estimator \hat{\theta}_n` (or `the discrepancy function`, `the residual`, `the confidence interval`), repeat that exact term. Never rotate across `estimator -> approach -> procedure -> framework` or `error -> residual` for stylistic variety.
-- **No coined Title-Case labels**: Do not invent compound buzzword names (*"Dual-Stage Adaptive Calibration Paradigm"*) for standard mathematical constructions. Preserve existing method names and acronyms already established by the authors.
+### 3. Fixed technical referents, single-new-term discipline, and citation grammar
+- **At most one new term**: Do not introduce new terminology unless strictly necessary—most strong papers coin at most one name (e.g., *ResNet*, *projected kernel calibration*). Preserve existing method macros (`\methodname`) and expand every non-standard abbreviation on first use.
+- **No synonym cycling ("elegant variation")**: Once a formal object is called `the estimator \hat{\theta}_n` (or `the residual`, `the confidence interval`), repeat that exact term; never rotate across `estimator -> approach -> procedure -> framework` or inconsistent spellings (`Model-X` vs. `Model (X)`).
+- **`\citet` vs. `\citep` and anchored claims**: Use `\citet{...}` when the author name acts as a grammatical noun (`\citet{wahba1990} shows...`) and `\citep{...}` when removing the citation leaves the sentence grammatically complete (`...as shown in prior work \citep{wahba1990}`). Always leave a space or `~` before `\cite*`, verify every `.bib` entry exists without duplicates, and never assert `"it is commonly assumed / widely believed"` without a citation.
 
-### 4. Punctuation, connectors, and sentence rhythm
-- **Em-dashes**: Avoid parenthetical em-dashes (`---` / `—`) in technical prose (median `0.00` per 1,000 words across the 13-paper reference corpus); use commas, parentheses, colons, or a separate sentence.
-- **Semicolons**: Reserve `;` for multi-reference citations or compact parallel math cases (`at r = 1 ...; at r = 2 ...`). Split two full English clauses with a period.
-- **Connectors**: Do not stack `Moreover,`, `Furthermore,`, `Additionally,`, `Notably,`, `Crucially,` across paragraphs. When sentence order already shows causality, use no connector; otherwise use precise deductive links (`Therefore,`, `Thus,`, `Hence,`, `Specifically,`, `In particular,`, `However,`, `On the other hand,`, `Note that`, `To see this,`).
-- **Verbs over nominalizations**: Replace bloated noun chains and stock AI verbs (*delve into*, *underscore*, *shed light on*, *pave the way*, *serve as a cornerstone*, trailing *, highlighting...*) with direct mathematical subjects and specific verbs.
+### 4. Punctuation, formal register, and figure/table self-containment
+- **Em-dashes, semicolons, and contractions**: Avoid parenthetical em-dashes (`---` / `—`), expand all contractions (`isn't -> is not`, `don't -> do not`), and reserve `;` for multi-reference citations or compact parallel math cases.
+- **Cut wordy clauses and AI connectors**: Shorten `"X is a method that projects..."` to `"X projects..."`; avoid chaining `"which / that / -ing"` tails or stacking `Moreover,`, `Furthermore,`, `Crucially,`. Use consistent simple present tense and uniform numerical precision (`81.2%` rather than `81.237%`).
+- **Self-contained figures and tables**: Key figures, tables, and their captions must communicate the core mechanism and primary results at a glance (`booktabs` tables with **zero vertical lines**, vector `.pdf` figures with caption-sized Arial/Helvetica labels and round Y-axis ticks, every float referenced in prose; see [references/figures-and-tables.md](references/figures-and-tables.md)). Prior to arXiv upload, remind authors to strip internal `% TODO` comments and unused files from public LaTeX sources.
 
 ### 5. Assumptions, theorems, and readable proofs
 - **Assumptions**: State what each assumption enables and where it enters the argument. When concrete examples satisfying the assumption are already proved or cited in the paper, state them plainly right after the assumption; if none are given and the condition looks opaque, flag it in `[Triage]` rather than guessing examples.

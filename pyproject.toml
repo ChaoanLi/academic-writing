@@ -1,6 +1,6 @@
 [project]
 name = "academic-writing-skill"
-version = "0.2.0"
+version = "0.3.0"
 description = "Academic writing and structural diagnostics skill for mathematics, statistics, UQ, and machine learning."
 readme = "README.md"
 license = { text = "MIT" }

@@ -5,7 +5,7 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-0.2.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-0.3.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_stdlib_only-334155?style=flat-square)
 &nbsp;![formats](https://img.shields.io/badge/formats-LaTeX_%C2%B7_Markdown-475569?style=flat-square)
@@ -31,7 +31,7 @@ AI-assisted drafts in mathematics, statistics, uncertainty quantification, and m
 1. **Surface "AI-slop" fatigue**: spawning a subheading or `- **Bold Label**:` bullet every 100 words, coining pompous Title-Case nouns (*"Dual-Stage Synergistic Calibration Paradigm"*), stitching clauses with semicolons and em-dashes, cycling synonyms for formal objects (`estimator → approach → procedure → framework`), and burying the main point under defensive throat-clearing (*"It is worth noting that while our method does not claim to universally..."*).
 2. **Polishing structural mud into velvet**: general-purpose "humanizers" are built for blogs and marketing. Run one on a technical manuscript and it flattens statistical qualifiers (`asymptotically pivotal`, `pointwise in \theta`, `suggests` vs. `proves`), silently alters formulas or citations, and papers over colliding symbols, 80-line unmapped proofs, or untested empirical claims with confident filler.
 
-`academic-writing` combines **mathematical exposition rules** (synthesized from Terence Tao, Paul Halmos, Donald Knuth, and Scott Aaronson, calibrated against a 100k-word LaTeX corpus in mathematical statistics and UQ) with a **diagnostic triage workflow** and a **zero-dependency LaTeX/Markdown linter (`aw_lint`)**. When a passage cannot be written plainly without hand-waving, the skill stops smoothing over it and flags whether you actually need to **rename colliding notation**, **modularize a proof**, **narrow an over-broad claim (0 new runs)**, or **run a variance-matched stress check**.
+`academic-writing` combines **mathematical exposition and visual-presentation rules** (synthesized from Terence Tao, Paul Halmos, Donald Knuth, Scott Aaronson, and Princeton Z-Lab's writing and figure guides, calibrated against a 100k-word LaTeX corpus in mathematical statistics and UQ) with a **diagnostic triage workflow** and a **zero-dependency LaTeX/Markdown linter (`aw_lint`)**. When a passage cannot be written plainly without hand-waving, the skill stops smoothing over it and flags whether you actually need to **rename colliding notation**, **modularize a proof**, **redesign an unreadable figure/table**, **narrow an over-broad claim (0 new runs)**, or **run a variance-matched stress check**.
 
 ## Ethics and disclosure
 
@@ -78,12 +78,12 @@ Every edit obeys a strict **five-level decision priority** (a lower preference n
 
 ---
 
-## What changes: 12 high-friction academic patterns
+## What changes: 16 high-friction academic patterns
 
 | # | Pattern | Typical AI draft | Calibrated scholarly prose |
 |---:|---|---|---|
 | 1 | **Outline fragmentation** (`AW301`) | `\subsubsection` + bold bullets every 90 words | Cohesive subsections (~300–460 words/heading in journals) connected by causal topic sentences |
-| 2 | **Coined Title-Case jargon** (`AW206`) | *the Dual-Regime Variance-Regularized Paradigm* | Standard lowercase terms (*the penalized least-squares estimator*); new estimators named once in `\emph{...}` |
+| 2 | **Coined Title-Case jargon** (`AW206`) | *the Dual-Regime Variance-Regularized Paradigm* | Standard lowercase terms (*the penalized least-squares estimator*); at most one central coined name per paper |
 | 3 | **Synonym cycling** | *estimator → approach → procedure → framework* | Fixed technical referent (*the plug-in estimator `$\hat{\theta}_n$`* throughout) |
 | 4 | **Semicolon & em-dash chains** (`AW101`–`103`) | Clauses glued by `; moreover,` and `—` dashes | Periods between full clauses; `;` reserved for citations and parallel math cases; near-zero em-dashes |
 | 5 | **Defensive throat-clearing** (`AW204`) | *It is worth noting that while we do not universally...* | Claim first, exact scope second (*Under Assumptions 1--2, Theorem 1 establishes...*) |
@@ -92,8 +92,12 @@ Every edit obeys a strict **five-level decision priority** (a lower preference n
 | 8 | **Symbol-initial sentences** (`AW401`) | `$x_i$ denotes the input. $\forall f \in \mathcal{H}$, ...` | `Here $x_i$ denotes the input. For every $f \in \mathcal{H}$, ...` (Knuth–Halmos grammar) |
 | 9 | **Disorienting proofs** (`AW501`–`502`) | 80 lines of silent `align*` inequalities starting with `Let \epsilon > 0` | Verified 3-step outline + constant-selection order at top; mechanisms named per non-trivial bound |
 | 10 | **Unattributed lemmas** | Mixing classical facts and adapted bounds without lineage | Explicit `[Lemma 3.9 of \cite{...}]` (borrowed), `[Adapted from ...]` (with change stated), or new |
-| 11 | **Citation dumping** | *Many works study calibration `[3,7,9,12,15]`.* | Grouped by mechanism and assumption trade-off without dropping any `\cite` keys |
+| 11 | **Citation dumping & broken `\citep` grammar** (`AW210`) | `\citep{wahba1990} show that...` or `model\citep{...}` | `\citet{wahba1990} show that...` (passes the citation-removal test); `model~\citep{...}` grouped by mechanism |
 | 12 | **Heading echo & meta-narration** (`AW303`) | *In this section, we discuss complexity. The table below shows...* | Lead directly with the complexity bound or the substantive numerical finding |
+| 13 | **Contractions & unbacked "commonly assumed"** (`AW208`–`209`) | *It's commonly assumed that... We don't need...* | Full verb forms (*it is*, *do not*); every *"commonly assumed"* claim backed by an in-sentence `\cite` |
+| 14 | **Vertical table lines & false precision** (`AW601`) | `\begin{tabular}{|l|c|}` with `83.4217%` noise | `booktabs` (`\toprule`/`\midrule`/`\bottomrule`, zero vertical lines) and meaningful decimal places |
+| 15 | **Blurry raster plots & web-card diagrams** (`AW602`) | `.png` exports, tiny bold labels, gray `#64748b` cards | Vector `.pdf` exports (or HTML → headless Chrome PDF + `pdfcrop`), pure-black borders, 100%-zoom caption-sized Arial/Helvetica, round Y-ticks |
+| 16 | **Telegraphic captions & orphan floats** (`AW603`–`605`) | `\caption{Results.}` or a subsection containing only a bare table | **Self-Contained Skim Test**: substantive `\captionsetup{font=footnotesize}` captions, every float `\ref`-linked, honest failure-case analysis |
 
 ---
 
@@ -126,10 +130,18 @@ Use academic-writing with profile ml-conference on paper.tex. Keep functional \p
 in Experiments, and do not touch any block wrapped in % aw:protect-begin ... % aw:protect-end.
 ```
 
-### 5. Review-only diagnosis (leave files untouched)
+### 5. Audit figures, tables, captions, and citation grammar before submission
+```text
+Use academic-writing (including references/figures-and-tables.md) to audit all figures, tables,
+captions, and citations in main.tex (--follow-inputs). Check the Self-Contained Skim Test for
+captions, flag vertical table lines or raster .png figures, fix \citet vs. \citep grammar,
+and remind me of any raw .tex cleanup needed before arXiv upload.
+```
+
+### 6. Review-only diagnosis (leave files untouched)
 ```text
 Run academic-writing in review-only mode on main.tex (--follow-inputs). Report the top prose,
-notation, proof-orientation, and claim-evidence issues with file:line locations. Do not edit files.
+notation, proof-orientation, float/caption, and claim-evidence issues with file:line locations. Do not edit files.
 ```
 
 ---
@@ -151,7 +163,7 @@ Structural norms differ between a 35-page *Annals of Statistics* paper and a 9-p
 
 Default `stats-journal` review thresholds are informed by an anonymized descriptive sample of 13 full-text LaTeX manuscripts (**100,188 prose words**) in mathematical statistics, high-dimensional inference, and uncertainty quantification (*AoS*, *JASA*, *Biometrika*, *JMLR*, *SIAM/ASA JUQ*); see [`benchmarks/README.md`](benchmarks/README.md) and [`references/style-calibration.md`](skills/academic-writing/references/style-calibration.md) for methodology and custom calibration:
 
-| Metric (`aw_lint 0.2.0` unified lexer) | Corpus paper-level median (IQR) | Corpus pooled rate | `stats-journal` review trigger |
+| Metric (`aw_lint 0.3.0` unified lexer) | Corpus paper-level median (IQR) | Corpus pooled rate | `stats-journal` review trigger |
 | :--- | :--- | :--- | :--- |
 | **Prose words per heading** | **355.9** (236.1–453.6) | 314.1 | `< 250` words/heading |
 | **Manuscripts with `0` `\subsubsection`s** | **10 of 13** (77%) | — | Any `\subsubsection` |
@@ -238,11 +250,11 @@ A single deliberate transition here. % aw-ignore: AW201
 | :--- | :--- |
 | [`skills/academic-writing/SKILL.md`](skills/academic-writing/SKILL.md) | Core skill instructions, 5-level decision priority, task & venue routing, 4-stage workflow |
 | [`skills/academic-writing/assets/`](skills/academic-writing/assets/) | Canonical `profiles.json` thresholds and `standard-terms.txt` mathematical terminology allowlist |
-| [`skills/academic-writing/references/`](skills/academic-writing/references/) | Modular guides: `editorial-principles.md`, `mathematical-exposition.md`, `structural-triage.md`, `venue-and-register.md`, `style-calibration.md` |
+| [`skills/academic-writing/references/`](skills/academic-writing/references/) | Modular guides: `editorial-principles.md`, `mathematical-exposition.md`, `figures-and-tables.md`, `structural-triage.md`, `venue-and-register.md`, `style-calibration.md` |
 | [`skills/academic-writing/scripts/`](skills/academic-writing/scripts/) | `audit_manuscript.py` CLI + `aw_lint/` (`lexer.py`, `rules.py`, `evidence.py`, `profiles.py`) |
 | [`examples/before-after-walkthrough.md`](examples/before-after-walkthrough.md) | Synthetic walkthroughs for epistemic-locked prose, proof outlines, and variance-matched stress tests |
 | [`benchmarks/`](benchmarks/) | Anonymized aggregate reference statistics (`aggregate-results.json`) and custom `.tex` corpus calibration script |
-| [`tests/`](tests/) | 28 `pytest` unit, evidence-mutation, multi-file traversal, and plugin packaging tests |
+| [`tests/`](tests/) | 32 `pytest` unit, evidence-mutation, float/citation craft, multi-file traversal, and plugin packaging tests |
 
 ---
 
@@ -256,6 +268,7 @@ This skill focuses on **exposition clarity and structural triage**. It pairs nat
 
 ### Inspirations and sources
 - Classical mathematical & CS writing guides: Terence Tao (*Advice on Writing Papers*), Donald E. Knuth, Tracy Larrabee & Paul M. Roberts (*Mathematical Writing*), Paul R. Halmos (*How to Write Mathematics*), Scott Aaronson (*Shtetl-Optimized*), Simon Peyton Jones, and Zachary C. Lipton.
+- Research-group writing & visual craft guides: Zhuang Liu Lab @ Princeton University ([zlab-princeton-internal/writing-guide](https://github.com/zlab-princeton-internal/writing-guide) and [zlab-princeton-internal/figure-guide](https://github.com/zlab-princeton-internal/figure-guide)) for self-contained figure/table captions, HTML-to-PDF academic diagram typography, citation grammar, and pre-submission polish.
 - Open-source Agent Skills benchmarks: [AIScientists-Dev/academic-humanizer](https://github.com/AIScientists-Dev/academic-humanizer) (verb-evidence discipline and grant-proposal framing), [blader/humanizer](https://github.com/blader/humanizer) (general AI-tell taxonomy and task-scaled output), and [WenyuChiou/academic-writing-skills](https://github.com/WenyuChiou/academic-writing-skills) (terminology consistency).
 - Descriptive LaTeX reference baseline: anonymized aggregate exposition statistics across 13 full-text LaTeX manuscripts (100,188 prose words) in mathematical statistics and uncertainty quantification.
 

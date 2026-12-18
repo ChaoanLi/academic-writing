@@ -95,6 +95,19 @@ META_NARRATION_RE = re.compile(
     re.I,
 )
 
+CONTRACTION_RE = re.compile(
+    r"\b(?:isn['’]t|aren['’]t|wasn['’]t|weren['’]t|don['’]t|doesn['’]t|didn['’]t|"
+    r"can['’]t|couldn['’]t|won['’]t|wouldn['’]t|shouldn['’]t|haven['’]t|hasn['’]t|hadn['’]t|"
+    r"it['’]s|that['’]s|there['’]s|here['’]s|let['’]s|we['’]re|they['’]re|you['’]re|"
+    r"we['’]ve|they['’]ve|I['’]m|we['’]ll|they['’]ll)\b",
+    re.I,
+)
+
+UNBACKED_COMMON_BELIEF_RE = re.compile(
+    r"\b(?:commonly|widely|generally|universally)\s+(?:assumed|believed|accepted|recognized)\b",
+    re.I,
+)
+
 BUZZWORD_HEAD_NOUNS = {
     "paradigm", "framework", "architecture", "mechanism", "pipeline",
     "engine", "synergy", "landscape", "ecosystem", "tapestry", "nexus",
@@ -214,6 +227,38 @@ def analyze_documents(
             if not doc.is_line_ignored(line_no, "AW502"):
                 findings.append(Finding("AW502", "INFO", "OWN", doc.path, line_no, 1, f"{steps} steps", f"Multi-line display chain ({steps} steps) has no inline \\text/\\intertext; verify prose justifies non-trivial steps."))
 
+        # Citation spacing & \citep grammatical-subject findings (AW210)
+        for off, snippet, msg in doc.cite_grammar_hits:
+            add_finding(doc, off, "AW210", "WARNING", snippet, msg)
+
+        # Figure & Table craft findings (AW601, AW602, AW603, AW605)
+        for off, spec_p in doc.vertical_rule_tables:
+            add_finding(doc, off, "AW601", "REVIEW", spec_p, "Table uses vertical lines ('|' or \\vline); remove vertical lines and use booktabs horizontal rules.")
+        for off, img_p in doc.raster_figure_hits:
+            add_finding(doc, off, "AW602", "REVIEW", img_p, "Raster image (.png/.jpg) in \\includegraphics; export plots and diagrams as vector .pdf (keep raster only for photos/screenshots).")
+        for off, cap_p, cap_w in doc.short_caption_hits:
+            add_finding(doc, off, "AW603", "REVIEW", f"{cap_w} words: {cap_p}", "Telegraphic figure/table caption (<6 words); make core captions self-contained so readers grasp the setup and takeaway at a glance.")
+
+        # Float-only sections/subsections (AW605)
+        if doc.headings and doc.float_records:
+            for idx_h, h in enumerate(doc.headings):
+                next_h = doc.headings[idx_h + 1] if idx_h + 1 < len(doc.headings) else None
+                # Skip parent section if immediately followed by a child subsection with no floats in between
+                seg_end = next_h.start if next_h is not None else len(doc.masked_prose)
+                enclosed_floats = [fl for fl in doc.float_records if h.end <= fl[0] < seg_end]
+                if not enclosed_floats:
+                    continue
+                # Blank out the float spans inside [h.end, seg_end] to count non-caption body words
+                seg_chars = list(doc.masked_prose[h.end:seg_end])
+                for fl_s, fl_e, _, _ in enclosed_floats:
+                    rel_s = max(0, fl_s - h.end)
+                    rel_e = min(len(seg_chars), fl_e - h.end)
+                    for k in range(rel_s, rel_e):
+                        seg_chars[k] = " "
+                non_float_words = WORD_RE.findall("".join(seg_chars))
+                if len(non_float_words) < 8:
+                    add_finding(doc, h.start, "AW605", "REVIEW", h.title[:60], "Section/subsection contains a figure or table with almost no explanatory body text.")
+
         # Headings & single-subsection check
         for h in doc.headings:
             sec_counts[h.level] = sec_counts.get(h.level, 0) + 1
@@ -332,6 +377,24 @@ def analyze_documents(
         for m_mn in META_NARRATION_RE.finditer(mp):
             add_finding(doc, m_mn.start(), "AW303", "REVIEW", " ".join(m_mn.group(0).split()), "Meta-document narration; lead directly with the mathematical object or empirical finding.")
 
+        for m_ct in CONTRACTION_RE.finditer(mp):
+            add_finding(doc, m_ct.start(), "AW208", "WARNING", m_ct.group(0), "Contraction in academic prose; expand to full form (e.g., 'do not', 'is not', 'cannot').")
+
+        for m_cb in UNBACKED_COMMON_BELIEF_RE.finditer(mp):
+            sent_l = max(mp.rfind(".", 0, m_cb.start()), mp.rfind("!", 0, m_cb.start()), mp.rfind("?", 0, m_cb.start()), mp.rfind("\n\n", 0, m_cb.start()))
+            sent_l = 0 if sent_l < 0 else sent_l + 1
+            next_stops = [p for p in (mp.find(".", m_cb.end()), mp.find("!", m_cb.end()), mp.find("?", m_cb.end()), mp.find("\n\n", m_cb.end())) if p >= 0]
+            sent_r = min(next_stops) if next_stops else len(mp)
+            if REF_TOK not in mp[sent_l:sent_r]:
+                add_finding(
+                    doc,
+                    m_cb.start(),
+                    "AW209",
+                    "REVIEW",
+                    m_cb.group(0),
+                    "Claim of what is 'commonly assumed / widely believed' without an in-sentence citation; cite a source or rephrase directly.",
+                )
+
         # Coined Title-Case noun clusters (AW206)
         neut = _neutralize_abbrevs(mp)
         for m_tc in re.finditer(r"\b([A-Z][a-z]{2,}(?:[-\s]+[A-Z][a-z]{2,}){2,})\b", neut):
@@ -394,7 +457,7 @@ def analyze_documents(
                             f"Long sentence ({w_in_sent} words > {max_slen}); consider splitting if it stacks multiple subordinate clauses.",
                         )
 
-    # Cross-file unresolved reference check (AW903) when inputs were resolved
+    # Cross-file unresolved reference check (AW903) and unreferenced figure/table check (AW604)
     if docs and docs[0].is_tex and not unresolved_inputs:
         has_unfollowed = any(d.input_targets for d in docs) and len(docs) == 1
         if not has_unfollowed:
@@ -411,6 +474,26 @@ def analyze_documents(
                         f"Reference to undefined label {r_key!r} across scanned files.",
                     )
                 )
+            for doc in docs:
+                for fl_start, _, fl_env, fl_labels in doc.float_records:
+                    if not fl_labels:
+                        add_finding(
+                            doc,
+                            fl_start,
+                            "AW604",
+                            "REVIEW",
+                            fl_env,
+                            f"Float ({fl_env}) has no \\label and cannot be referenced in text; every figure and table should be referenced.",
+                        )
+                    elif not any(lbl in all_refs for lbl in fl_labels):
+                        add_finding(
+                            doc,
+                            fl_start,
+                            "AW604",
+                            "WARNING",
+                            ",".join(fl_labels),
+                            f"Float ({fl_env} {fl_labels[0]!r}) is never referenced in body text.",
+                        )
 
     # Document-level density advisories (skipped if snippet profile or empty prose)
     total_headings = sum(sec_counts.values())

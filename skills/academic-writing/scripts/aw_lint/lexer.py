@@ -99,6 +99,11 @@ class LexedDocument:
     stacked_math_hits: list[tuple[int, str, str]] = field(default_factory=list)
     quantifier_hits: list[tuple[int, str]] = field(default_factory=list)
     silent_align_hits: list[tuple[int, int]] = field(default_factory=list)
+    cite_grammar_hits: list[tuple[int, str, str]] = field(default_factory=list)      # (offset, match, msg)
+    vertical_rule_tables: list[tuple[int, str]] = field(default_factory=list)        # (offset, spec_preview)
+    raster_figure_hits: list[tuple[int, str]] = field(default_factory=list)          # (offset, filename)
+    short_caption_hits: list[tuple[int, str, int]] = field(default_factory=list)     # (offset, preview, words)
+    float_records: list[tuple[int, int, str, list[str]]] = field(default_factory=list)  # (start, end, env, labels)
 
     def offset_to_line_col(self, offset: int) -> tuple[int, int]:
         line_idx = bisect.bisect_right(self.newline_offsets, offset)
@@ -325,6 +330,56 @@ def lex_tex(raw: str, path: str = "<memory>") -> LexedDocument:
             input_targets.append((target, line_no))
         _apply_span_blank(buf, m_inp.start(), m_inp.end())
 
+    # 5b) Float (figure/table) inspection BEFORE labels/cites/tabulars are blanked
+    s = "".join(buf)
+    float_records: list[tuple[int, int, str, list[str]]] = []
+    short_caption_hits: list[tuple[int, str, int]] = []
+    for m_fl in re.finditer(r"\\begin\s*\{\s*((?:figure|table)\*?)\s*\}(.*?)\\end\s*\{\s*\1\s*\}", s, flags=re.S):
+        fl_env = m_fl.group(1).rstrip("*")
+        fl_body = m_fl.group(2)
+        fl_start, fl_end = m_fl.start(), m_fl.end()
+        fl_labels = [m_lb.group(1).strip() for m_lb in re.finditer(r"\\label\s*\{([^}]*)\}", fl_body) if m_lb.group(1).strip()]
+        float_records.append((fl_start, fl_end, fl_env, fl_labels))
+
+        # Inspect top-level \caption (excluding subfigure/subtable internals)
+        fl_nosub = re.sub(r"\\begin\s*\{\s*(?:subfigure|subtable)\b.*?\}.*?\\end\s*\{\s*(?:subfigure|subtable)\s*\}", lambda m: " " * len(m.group(0)), fl_body, flags=re.S)
+        for m_cap in re.finditer(r"\\caption\*?", fl_nosub):
+            pos_c = m_cap.end()
+            opt_c = _read_balanced(fl_nosub, pos_c, "[", "]")
+            if opt_c is not None:
+                pos_c = opt_c[1]
+            grp_c = _read_balanced(fl_nosub, pos_c, "{", "}")
+            if grp_c is not None:
+                cap_clean = re.sub(r"\\(?:label|ref|eqref|cref|Cref|cite[A-Za-z]*)\*?(?:\[[^\]]*\])*\{[^}]*\}", " ", grp_c[0])
+                cap_clean = re.sub(r"\$[^$]*\$", " math ", cap_clean)
+                cap_clean = re.sub(r"\\[A-Za-z]+\*?", " ", cap_clean)
+                cap_words = re.findall(r"\b(?:[A-Za-z]{2,}|[aAI])\b", cap_clean)
+                if 0 < len(cap_words) < 6:
+                    preview = " ".join(cap_clean.replace("{", " ").replace("}", " ").split())[:60]
+                    short_caption_hits.append((m_fl.start(2) + m_cap.start(), preview, len(cap_words)))
+
+    # 5c) Pre-citation spacing & \citep grammatical-subject check BEFORE citations are blanked
+    cite_grammar_hits: list[tuple[int, str, str]] = []
+    for m_nosp in re.finditer(r"(?<=[A-Za-z0-9.,;:)])\\(?:cite|citep|citet|parencites?|textcites?|autocites?)\*?(?=\s*[\[{])", s):
+        ctx = s[max(0, m_nosp.start() - 12) : min(len(s), m_nosp.end() + 18)]
+        cite_grammar_hits.append((m_nosp.start(), " ".join(ctx.split()), "Missing whitespace or '~' before citation command."))
+
+    citep_subj_re = re.compile(
+        r"(?:^|[.!?]\s+|\b(?:that|which|where|although|though|since|because|as|while)\s+)"
+        r"(\\(?:citep|parencite)\*?(?:\s*\[[^\]]*\])*\s*\{[^}]+\})\s+"
+        r"(?:show|shows|showed|prove|proves|proved|propose|proposes|proposed|introduce|introduces|introduced|"
+        r"demonstrate|demonstrates|demonstrated|establish|establishes|established|study|studies|studied|"
+        r"develop|develops|developed|argue|argues|argued|find|finds|found|observe|observes|observed)\b"
+    )
+    for m_cs in citep_subj_re.finditer(s):
+        cite_grammar_hits.append(
+            (
+                m_cs.start(1),
+                " ".join(m_cs.group(0).strip().split())[:70],
+                "Parenthetical \\citep used as grammatical subject before verb; use \\citet instead.",
+            )
+        )
+
     # 6) Extract citations, labels, and cross-references on active body
     s = "".join(buf)
     cite_counts: Counter = Counter()
@@ -450,6 +505,26 @@ def lex_tex(raw: str, path: str = "<memory>") -> LexedDocument:
     s = "".join(buf)
     number_counts: Counter = Counter(NUMBER_RE.findall(s))
 
+    # Inspect tabular column specs for vertical lines (AW601) before blanking tabular blocks
+    vertical_rule_tables: list[tuple[int, str]] = []
+    for m_tbegin in re.finditer(r"\\begin\s*\{\s*(tabular\*?|tabularx)\s*\}", s):
+        env_t = m_tbegin.group(1)
+        pos_t = m_tbegin.end()
+        if env_t in {"tabular*", "tabularx"}:
+            w_grp = _read_balanced(s, pos_t, "{", "}")
+            if w_grp:
+                pos_t = w_grp[1]
+        opt_t = _read_balanced(s, pos_t, "[", "]")
+        if opt_t:
+            pos_t = opt_t[1]
+        col_grp = _read_balanced(s, pos_t, "{", "}")
+        if col_grp:
+            spec_no_at = re.sub(r"@\{[^}]*\}", "", col_grp[0])
+            if "|" in spec_no_at:
+                vertical_rule_tables.append((m_tbegin.start(), col_grp[0].strip()[:40]))
+    for m_vl in re.finditer(r"\\vline\b", s):
+        vertical_rule_tables.append((m_vl.start(), "\\vline"))
+
     # Blank tabular / tikz / algorithmic blocks so table cells don't pollute prose sentences
     for m_tb in re.finditer(rf"\\begin\{{({TABULAR_LIKE_ENVS})\}}.*?\\end\{{\1\}}", s, flags=re.S):
         _apply_span_blank(buf, m_tb.start(), m_tb.end())
@@ -519,6 +594,18 @@ def lex_tex(raw: str, path: str = "<memory>") -> LexedDocument:
         _apply_span_blank(buf, m_be.start(), end_p)
 
     s = "".join(buf)
+    raster_figure_hits: list[tuple[int, str]] = []
+    for m_ig in re.finditer(r"\\includegraphics\*?", s):
+        pos_ig = m_ig.end()
+        opt_ig = _read_balanced(s, pos_ig, "[", "]")
+        if opt_ig:
+            pos_ig = opt_ig[1]
+        grp_ig = _read_balanced(s, pos_ig, "{", "}")
+        if grp_ig:
+            img_path = grp_ig[0].strip()
+            if img_path.lower().endswith((".png", ".jpg", ".jpeg", ".bmp")):
+                raster_figure_hits.append((m_ig.start(), img_path))
+
     for m_argcmd in re.finditer(
         r"\\(?:includegraphics|bibliographystyle|bibliography|url|pagenumbering|setcounter|addtolength|setlength|vspace|hspace|vskip|hskip)\*?",
         s,
@@ -600,6 +687,11 @@ def lex_tex(raw: str, path: str = "<memory>") -> LexedDocument:
         stacked_math_hits=stacked_math_hits,
         quantifier_hits=quantifier_hits,
         silent_align_hits=silent_align_hits,
+        cite_grammar_hits=cite_grammar_hits,
+        vertical_rule_tables=vertical_rule_tables,
+        raster_figure_hits=raster_figure_hits,
+        short_caption_hits=short_caption_hits,
+        float_records=float_records,
     )
 
 

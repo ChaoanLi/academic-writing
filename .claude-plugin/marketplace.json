@@ -10,8 +10,8 @@
     {
       "name": "academic-writing",
       "source": "./",
-      "description": "LaTeX- and Markdown-aware exposition linting, evidence-locked prose revision, and notation, proof-structure, and empirical-gap triage.",
-      "version": "0.2.0",
+      "description": "LaTeX- and Markdown-aware exposition linting, figure/table & citation craft checks, evidence-locked prose revision, and notation, proof-structure, and empirical-gap triage.",
+      "version": "0.3.0",
       "category": "productivity"
     }
   ]

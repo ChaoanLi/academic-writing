@@ -84,3 +84,21 @@ LLMs are trained on general journalism rules that avoid repeating the same noun 
   - Meta-narration: `"The following table presents the results of our simulation study."`
   - Revision residue: `"In this revision, we added heavy-tailed noise experiments"` inside the manuscript body rather than the response letter.
 - **Fix**: Start the subsection directly with the mathematical setup or main condition. Lead table/figure paragraphs with the substantive finding (`"Table 2 reports empirical coverage across sample sizes: under Gaussian noise, coverage stays within 0.01 of the nominal 0.95 level for n >= 300."`). Remove revision-history narration from manuscript files.
+
+---
+
+## 4. Micro-Craft Rules (Z-Lab Writing & Submission Discipline)
+
+1. **Paragraph unity and length**: Keep most body paragraphs around 5–8 rendered lines focused on a single message that a reader can summarize in one short sentence. Merge 1–2 line fragments into neighboring paragraphs; split 12+ line multi-topic blocks. Keep abstracts concise (roughly 10–17 single-column lines).
+2. **Keep method weeds out of the Introduction**: High-level problem, motivation, and a crystal-clear 2–3 sentence statement of core contributions belong in the Introduction. Defer dataset version IDs, hyperparameter settings, and unintroduced notation to the Method or Experiments sections.
+3. **Conclusions must go beyond the Abstract**: Briefly anchor the main result, then add substantive implications, theoretical/practical trade-offs, or forward-looking questions absent from the Abstract (often titled `Conclusion and Discussion` or `Discussion`).
+4. **`\citet` vs. `\citep` removal test and citation hygiene**:
+   - Delete the citation mentally: if the host sentence remains grammatically complete, use `\citep{key}` (`...as shown in prior work \citep{wahba1990}`). If deleting it leaves a missing subject or object, use `\citet{key}` (`\citet{wahba1990} establishes...`).
+   - Leave a space or `~` before every parenthetical citation (`model~\citep{...}`, never `model\citep{...}`), order multi-work citations chronologically when natural, prefer published venue BibTeX entries over stale arXiv preprints when a published version exists, eliminate duplicate `.bib` entries, and verify that every cited work genuinely exists.
+5. **No unattributed `"commonly assumed"` claims**: Never write `"it is commonly assumed"` or `"it is widely believed"` without an immediate citation—either cite the specific papers holding that assumption or state the mathematical condition directly.
+6. **Prune hollow relative clauses, contractions, and subjective praise**:
+   - Shorten `"X is a method that estimates..."` to `"X estimates..."`.
+   - Expand all contractions (`don't -> do not`, `isn't -> is not`, `can't -> cannot`).
+   - Drop self-congratulatory adjectives (`novel`, `great`, `critical`, `remarkable`); use factual descriptors (`new`, `exact`, `distribution-free`) where accurate.
+   - Maintain consistent simple present tense within sections, expand every non-standard acronym on first appearance, and keep notation/formatting choices (`e.g.` italicization, math-mode vs. text-mode numerals, method macros `\method`) uniform from page 1 through the Appendix.
+7. **Pre-submission & arXiv source hygiene**: Remember that arXiv makes full LaTeX sources public—strip commented-out old drafts, author `% TODO` notes, rebuttal files, and unused figures before packaging, and re-proofread all figure/table captions after last-minute edits (syncing OpenReview/arXiv plain-text abstracts so raw LaTeX macros like `\emph{}` or `\citet{}` do not leak).
