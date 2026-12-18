@@ -38,6 +38,24 @@
       "proof_outline_review_displays": 4,
       "long_sentence_words": 45
     },
+    "or-management": {
+      "description": "INFORMS & OR/Management journals (Management Science, Operations Research, M&SOM, JBES, Econometrica).",
+      "enable_document_metrics": true,
+      "heading_words_review_below": 175,
+      "allow_subsubsections": true,
+      "allow_paragraph_headings": true,
+      "allow_bold_list_leads": false,
+      "allow_raster_figures": false,
+      "contraction_severity": "REVIEW",
+      "min_caption_words": 6,
+      "min_float_section_words": 8,
+      "semicolon_review_per_1k": 4.0,
+      "emdash_review_per_1k": 0.6,
+      "moreover_review_per_10k": 4.0,
+      "proof_outline_review_words": 180,
+      "proof_outline_review_displays": 4,
+      "long_sentence_words": 42
+    },
     "ml-conference": {
       "description": "Page-constrained ML/CS conferences (NeurIPS, ICML, ICLR, AISTATS, COLT, CVPR).",
       "enable_document_metrics": true,

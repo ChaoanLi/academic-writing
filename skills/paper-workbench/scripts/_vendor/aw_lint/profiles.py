@@ -23,11 +23,25 @@ def load_profiles() -> dict:
 
 def get_profile(name: str | None = None) -> tuple[str, dict]:
     data = load_profiles()
-    chosen = name or data.get("default_profile", "stats-journal")
+    raw = (name or data.get("default_profile", "stats-journal")).strip().lower()
+    aliases = {
+        "jasa": "stats-journal",
+        "aos": "stats-journal",
+        "biometrika": "stats-journal",
+        "management-science": "or-management",
+        "ms": "or-management",
+        "informs": "or-management",
+        "operations-research": "or-management",
+        "or": "or-management",
+        "icml": "ml-conference",
+        "neurips": "ml-conference",
+        "iclr": "ml-conference",
+    }
+    chosen = aliases.get(raw, raw)
     profiles = data.get("profiles", {})
     if chosen not in profiles:
         valid = ", ".join(sorted(profiles))
-        raise ValueError(f"Unknown profile {chosen!r}. Valid profiles: {valid}")
+        raise ValueError(f"Unknown profile {name!r}. Valid profiles: {valid}")
     return chosen, profiles[chosen]
 
 
