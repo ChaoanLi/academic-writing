@@ -1,7 +1,7 @@
 {
   "name": "academic-writing",
-  "description": "Academic writing, figure/table craft, and structural diagnostics for mathematics, statistics, uncertainty quantification, and machine learning: LaTeX-aware exposition linting, evidence-locked revision, and notation/proof/experiment triage.",
-  "version": "0.3.0",
+  "description": "Four-skill suite for mathematical, statistical, UQ, and ML manuscripts: exposition & figure craft (academic-writing), interactive HTML diff & R&R workbench (paper-workbench), numerical/visual/code rigor verification (paper-rigor), and JASA/NeurIPS reproducibility & double-blind release (code-release).",
+  "version": "1.0.0",
   "author": {
     "name": "Chaoan Li"
   },
@@ -11,10 +11,11 @@
   "keywords": [
     "academic-writing",
     "latex",
+    "paper-revision",
+    "reproducibility",
     "statistics",
     "mathematics",
     "uncertainty-quantification",
-    "machine-learning",
-    "proofs"
+    "machine-learning"
   ]
 }

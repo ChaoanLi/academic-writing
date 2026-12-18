@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 r"""Manuscript exposition linter and evidence-preservation checker (.tex & .md).
 
+Supports filesystem paths and Git revision specs (`git:<rev>:<path>`), multi-file
+LaTeX `\input`/`\include` traversal (`--follow-inputs`), contextual evidence parity
+(`--compare`), and declared delta manifests (`--declared-deltas`) from paper-workbench.
+
 Exit codes:
   0  Completed without triggering failure threshold.
   1  Strict check or evidence-preservation parity check failed.
   2  CLI usage error.
-  3  File missing, encoding error, or unresolved inputs under --strict.
+  3  File missing, encoding error, or unresolved/unfollowed inputs under --strict.
 """
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ import argparse
 import json
 import pathlib
 import sys
+from collections import Counter
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -35,6 +40,20 @@ def _configure_utf8() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
+
+
+def _check_spec_exists(spec: str) -> bool:
+    if spec.startswith("git:"):
+        return True
+    return pathlib.Path(spec).exists()
+
+
+def _finding_signatures(report: dict) -> Counter:
+    return Counter(
+        (f["rule_id"], f["match"])
+        for f in report["findings"]
+        if f["severity"] in {"ERROR", "WARNING"} and f["tag"] == "OWN"
+    )
 
 
 def _print_human_report(report: dict, own_only: bool = False) -> None:
@@ -72,7 +91,7 @@ def _print_human_report(report: dict, own_only: bool = False) -> None:
 
     print(f"\nFindings ({len(shown)} shown):")
     for f in shown[:60]:
-        loc = f"{pathlib.Path(f['path']).name}:{f['line']}:{f['column']}"
+        loc = f"{pathlib.Path(f['path'].split(':')[-1]).name}:{f['line']}:{f['column']}"
         match_str = f" [{f['match']}]" if f["match"] else ""
         print(f"  {f['tag']} {f['severity']:<7s} {f['rule_id']} {loc}{match_str} - {f['message']}")
     if len(shown) > 60:
@@ -81,7 +100,7 @@ def _print_human_report(report: dict, own_only: bool = False) -> None:
 
 def _print_comparison(comp: EvidenceComparison, before_rep: dict, after_rep: dict) -> None:
     print("=" * 74)
-    print("BEFORE vs. AFTER EVIDENCE & STYLE SCORECARD")
+    print("BEFORE vs. AFTER EVIDENCE PARITY & STYLE SCORECARD")
     print("=" * 74)
     bm, am = before_rep["metrics"], after_rep["metrics"]
 
@@ -105,12 +124,18 @@ def _print_comparison(comp: EvidenceComparison, before_rep: dict, after_rep: dic
         print(f"{label:<28s} | {b_v:>12s} | {a_v:>12s}")
     print("-" * 58)
 
+    if comp.unfollowed_inputs_warning:
+        print("[COVERAGE WARNING] Entry file contains \\input/\\include but --follow-inputs was not passed!")
     if comp.format_mismatch:
         print("[ALERT] File format mismatch between BEFORE and AFTER inputs.")
     if comp.protected_modified:
-        print("[ALERT] Protected text range (% aw:protect-begin ... end) was modified!")
+        print("[ALERT] Protected text range or track-change annotation was modified!")
     if comp.input_order_changed:
         print("[ALERT] \\input / \\include file sequence changed.")
+    if comp.display_math_order_changed:
+        print("[ALERT] Display equation sequence/row order changed!")
+    if comp.result_number_order_changed:
+        print("[ALERT] Relative order of empirical decimal/percentage values changed!")
     if comp.unresolved_before or comp.unresolved_after:
         print(f"[ALERT] Unresolved inputs prevented complete project check: {comp.unresolved_before + comp.unresolved_after}")
 
@@ -122,12 +147,20 @@ def _print_comparison(comp: EvidenceComparison, before_rep: dict, after_rep: dic
             if d.added:
                 print(f"    Added/increased:   {d.added}")
 
+    for rd in comp.review_diffs:
+        if rd.changed:
+            print(f"[REVIEW] {rd.name} (verify epistemic intent):")
+            if rd.removed:
+                print(f"    Removed/decreased: {rd.removed}")
+            if rd.added:
+                print(f"    Added/increased:   {rd.added}")
+
     if not comp.has_integrity_changes:
         print(
-            "[PASS] No changes detected in tracked evidence inventories "
-            "(citations, labels, cross-refs, math expressions, numeric literals, theorem envs, protected text)."
+            "[PASS] Tracked evidence parity verified (citations, labels, cross-refs, math tokens & display order, "
+            "numbers & table row bindings, macros, logical qualifiers, theorem envs, protected text)."
         )
-        print("       Limitation: Semantic mathematical equivalence and claim validity require author review.")
+        print("       Limitation: Full semantic equivalence and proof validity still require author verification.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -136,14 +169,16 @@ def main(argv: list[str] | None = None) -> int:
     valid_profiles = sorted(profiles_data.get("profiles", {}).keys())
 
     parser = argparse.ArgumentParser(
-        description="LaTeX- and Markdown-aware exposition linter and evidence-preservation auditor."
+        description="LaTeX- and Markdown-aware exposition linter and evidence-parity auditor."
     )
-    parser.add_argument("files", nargs="+", help="Manuscript path(s) (.tex, .md, .Rmd, .qmd); pass two paths with --compare")
+    parser.add_argument("files", nargs="+", help="Manuscript path(s) or git:<rev>:<path>; pass two specs with --compare")
     parser.add_argument("--profile", choices=valid_profiles, default=profiles_data.get("default_profile", "stats-journal"))
     parser.add_argument("--compare", action="store_true", help="Compare BEFORE and AFTER manuscripts for evidence parity")
+    parser.add_argument("--declared-deltas", help="Optional JSON file declaring authorized inventory deltas")
     parser.add_argument("--follow-inputs", action="store_true", help="Recursively follow \\input and \\include within project root")
     parser.add_argument("--own-only", action="store_true", help="Hide findings inside protected (% aw:protect) ranges")
-    parser.add_argument("--strict", action="store_true", help="Exit non-zero on ERROR/WARNING findings or --compare evidence diffs")
+    parser.add_argument("--strict", action="store_true", help="Exit non-zero on integrity diffs or newly introduced ERROR/WARNING findings")
+    parser.add_argument("--fail-on-existing-warnings", action="store_true", help="In --compare --strict, also fail on pre-existing warnings")
     parser.add_argument("--encoding", default="utf-8-sig", help="File encoding (default: utf-8-sig)")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON to stdout")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -154,31 +189,52 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.compare:
             if len(args.files) != 2:
-                print("Error: --compare requires exactly two paths: <before> <after>.", file=sys.stderr)
+                print("Error: --compare requires exactly two specs: <before> <after>.", file=sys.stderr)
                 return EXIT_USAGE
-            p_before, p_after = pathlib.Path(args.files[0]), pathlib.Path(args.files[1])
-            if not p_before.exists() or not p_after.exists():
-                missing = str(p_before if not p_before.exists() else p_after)
-                print(f"Error: file not found: {missing}", file=sys.stderr)
-                return EXIT_IO_OR_PARSE
+            s_before, s_after = args.files[0], args.files[1]
+            for sp in (s_before, s_after):
+                if not _check_spec_exists(sp):
+                    print(f"Error: file not found: {sp}", file=sys.stderr)
+                    return EXIT_IO_OR_PARSE
 
-            b_docs, b_unres = lex_file(p_before, encoding=args.encoding, follow_inputs=args.follow_inputs)
-            a_docs, a_unres = lex_file(p_after, encoding=args.encoding, follow_inputs=args.follow_inputs)
+            declared_deltas = None
+            if args.declared_deltas:
+                dp = pathlib.Path(args.declared_deltas)
+                if not dp.is_file():
+                    print(f"Error: declared deltas file not found: {dp}", file=sys.stderr)
+                    return EXIT_IO_OR_PARSE
+                declared_deltas = json.loads(dp.read_text(encoding="utf-8"))
+
+            b_docs, b_unres = lex_file(s_before, encoding=args.encoding, follow_inputs=args.follow_inputs)
+            a_docs, a_unres = lex_file(s_after, encoding=args.encoding, follow_inputs=args.follow_inputs)
             b_rep = analyze_documents(b_docs, profile_name, profile, b_unres)
             a_rep = analyze_documents(a_docs, profile_name, profile, a_unres)
-            comp = compare_documents(b_docs, a_docs, b_unres, a_unres)
+            comp = compare_documents(b_docs, a_docs, b_unres, a_unres, declared_deltas=declared_deltas)
+
+            new_warn_counter = _finding_signatures(a_rep) - _finding_signatures(b_rep)
+            has_new_warnings = sum(new_warn_counter.values()) > 0
+            has_any_after_warnings = sum(_finding_signatures(a_rep).values()) > 0
 
             if args.json:
                 payload = {
-                    "schema_version": "1.0",
+                    "schema_version": "2.0",
                     "mode": "compare",
                     "evidence_changed": comp.has_integrity_changes,
                     "format_mismatch": comp.format_mismatch,
                     "protected_modified": comp.protected_modified,
                     "input_order_changed": comp.input_order_changed,
+                    "display_math_order_changed": comp.display_math_order_changed,
+                    "result_number_order_changed": comp.result_number_order_changed,
+                    "unfollowed_inputs_warning": comp.unfollowed_inputs_warning,
+                    "newly_introduced_warnings": sum(new_warn_counter.values()),
                     "inventory_diffs": [
                         {"inventory": d.name, "removed": d.removed, "added": d.added}
                         for d in comp.diffs
+                        if d.changed
+                    ],
+                    "review_diffs": [
+                        {"inventory": d.name, "removed": d.removed, "added": d.added}
+                        for d in comp.review_diffs
                         if d.changed
                     ],
                     "before": b_rep,
@@ -191,26 +247,21 @@ def main(argv: list[str] | None = None) -> int:
                 _print_human_report(a_rep, own_only=args.own_only)
 
             if args.strict:
-                if b_unres or a_unres:
+                if b_unres or a_unres or comp.unfollowed_inputs_warning:
                     return EXIT_IO_OR_PARSE
-                after_errors = any(
-                    f["severity"] in {"ERROR", "WARNING"} and f["tag"] == "OWN"
-                    for f in a_rep["findings"]
-                )
-                if comp.has_integrity_changes or after_errors:
+                warn_fail = has_any_after_warnings if args.fail_on_existing_warnings else has_new_warnings
+                if comp.has_integrity_changes or warn_fail:
                     return EXIT_FINDINGS
             return EXIT_OK
 
-        # Single or multi-target audit mode
         reports = []
         any_unres = False
         any_strict_fail = False
         for raw_p in args.files:
-            fp = pathlib.Path(raw_p)
-            if not fp.exists():
-                print(f"Error: file not found: {fp}", file=sys.stderr)
+            if not _check_spec_exists(raw_p):
+                print(f"Error: file not found: {raw_p}", file=sys.stderr)
                 return EXIT_IO_OR_PARSE
-            docs, unres = lex_file(fp, encoding=args.encoding, follow_inputs=args.follow_inputs)
+            docs, unres = lex_file(raw_p, encoding=args.encoding, follow_inputs=args.follow_inputs)
             rep = analyze_documents(docs, profile_name, profile, unres)
             reports.append(rep)
             if unres:
@@ -219,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
                 any_strict_fail = True
 
         if args.json:
-            out = reports[0] if len(reports) == 1 else {"schema_version": "1.0", "reports": reports}
+            out = reports[0] if len(reports) == 1 else {"schema_version": "2.0", "reports": reports}
             print(json.dumps(out, indent=2, ensure_ascii=False))
         else:
             for idx, rep in enumerate(reports):

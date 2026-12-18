@@ -4,8 +4,16 @@ from __future__ import annotations
 import json
 import pathlib
 
-SKILL_ROOT = pathlib.Path(__file__).resolve().parents[2]
-ASSETS_DIR = SKILL_ROOT / "assets"
+
+def _resolve_assets_dir() -> pathlib.Path:
+    here = pathlib.Path(__file__).resolve().parent
+    for cand in (here / "_assets", here.parents[1] / "assets", here.parents[2] / "assets"):
+        if (cand / "profiles.json").is_file():
+            return cand
+    return here.parents[1] / "assets"
+
+
+ASSETS_DIR = _resolve_assets_dir()
 
 
 def load_profiles() -> dict:

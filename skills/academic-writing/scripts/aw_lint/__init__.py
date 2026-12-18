@@ -1,3 +1,3 @@
-"""LaTeX- and Markdown-aware exposition, figure/table, and evidence-preservation linter."""
+"""Zero-dependency LaTeX and Markdown exposition linter and evidence-lock engine."""
 
-__version__ = "0.3.0"
+__version__ = "1.0.0"

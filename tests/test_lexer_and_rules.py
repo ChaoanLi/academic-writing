@@ -28,6 +28,8 @@ def test_linebreak_bracket_does_not_swallow_prose():
     \[ x = 1. \]
     \end{document}
     """
+    doc = lex_tex(tex, "test.tex")
+    assert "x=1." in doc.math_counts
     rep = _run_tex(tex)
     assert rep["metrics"]["prose_words"] >= 10
     rule_ids = {f["rule_id"] for f in rep["findings"]}
@@ -324,4 +326,39 @@ def test_figure_and_table_craft_rules_aw601_to_aw605():
     assert len(by_rule.get("AW604", [])) == 2
     assert len(by_rule.get("AW605", [])) == 1
     assert "Orphan Float Dump" in by_rule["AW605"][0]["match"]
+
+
+def test_cross_audit_regressions_protect_xref_biblatex_and_footnotes():
+    tex = r"""
+    \begin{document}
+    % aw:protect-begin
+    $\forall$ protected symbol.
+    % aw:protect-end
+    This delves into unprotected prose.
+    Variables are i.i.d. $\mathcal{N}(0,1)$ draws with threshold 0.05.
+    It is widely believed in Section~\ref{sec:one} that kernels are smooth.\label{sec:one}
+    It is widely believed, e.g., \cite{wahba1990}, that splines converge.
+    \parencite{wahba1990} shows that rates hold; however, constants differ.
+    In this section, we discuss asymptotic variance.\footnote{This supplementary technical footnote provides twenty five extra words explaining why the regularity condition on the boundary derivative holds uniformly over compact subsets of the interior domain without inflating the main sentence count.}
+    \end{document}
+    """
+    rep = _run_tex(tex)
+    by_id: dict[str, list[dict]] = {}
+    for f in rep["findings"]:
+        by_id.setdefault(f["rule_id"], []).append(f)
+
+    # AW402 inside protected block is tagged PROT; AW201 right after protect-end is tagged OWN!
+    assert by_id["AW402"][0]["tag"] == "PROT"
+    assert by_id["AW201"][0]["tag"] == "OWN"
+    # i.i.d. before $\mathcal{N}(0,1)$ does NOT trigger AW401!
+    assert "AW401" not in by_id or all("forall" in x["match"] for x in by_id["AW401"])
+    # \ref{sec:one} does NOT satisfy AW209, while "e.g., \cite{wahba1990}" DOES satisfy AW209!
+    assert len(by_id.get("AW209", [])) == 1
+    # \parencite recommends \textcite (biblatex dialect) and semicolon after \cite is counted!
+    assert any("\\textcite" in x["message"] for x in by_id.get("AW210", []))
+    assert rep["metrics"]["semicolons"] == 1
+    # Present-tense "In this section, we discuss" caught by AW303, and footnote didn't trigger AW104!
+    assert len(by_id.get("AW303", [])) == 1
+    assert "AW104" not in by_id
+
 

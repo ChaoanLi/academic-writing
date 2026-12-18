@@ -12,7 +12,7 @@ Every empirical or theoretical verb must match the exact type of evidence behind
 | :--- | :--- | :--- |
 | Full mathematical proof under Assumptions A1--A3 | `proves`, `establishes`, `shows`, `implies`, `yields` (scoped to A1--A3) | `universally guarantees`, dropping the assumption scope |
 | Upper bound only | `bounds`, `obtains an upper bound`, `is O_P(...)` | `characterizes the exact rate`, `achieves minimax optimality` |
-| Matching upper and lower bounds | `establishes the exact rate`, `is minimax optimal over \mathcal{F}` | claiming optimality outside the stated function class `\mathcal{F}` |
+| Uniform upper bound $\sup_{\theta\in\mathcal{F}} R(\hat{\theta},\theta) \le C r_n$ paired with minimax lower bound $\inf_{\tilde{\theta}}\sup_{\theta\in\mathcal{F}} R(\tilde{\theta},\theta) \ge c r_n$ (same loss & class) | `establishes the minimax rate over \mathcal{F}`, `is rate-optimal in the minimax sense over \mathcal{F}` | claiming minimax optimality from an upper+lower bound on the *same* estimator, or extrapolating outside `\mathcal{F}` |
 | Finite Monte Carlo simulations | `shows in our simulations`, `illustrates`, `maintains coverage near 0.95 across Settings 1--3` | `proves`, `guarantees`, `universally outperforms` |
 | Observational or real-data illustration | `is associated with`, `identifies`, `achieves lower held-out error on...` | `causes`, `validates the true data-generating mechanism` |
 | Plausible but unproved mechanism for an empirical pattern | `is consistent with`, `may reflect`, `suggests` | `is caused by`, `demonstrates` |

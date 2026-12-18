@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 - 2026-12-18
+
+- **Consolidated 4-Skill Suite**: Expanded `ChaoanLi/academic-writing` into a self-contained four-skill suite (see [`MIGRATION.md`](MIGRATION.md)):
+  - [`academic-writing`](skills/academic-writing/SKILL.md): Mathematical/statistical/ML exposition, figure/table craft, structural triage, and hardened `aw_lint`.
+  - [`paper-workbench`](skills/paper-workbench/SKILL.md): Offline single-file **Interactive HTML Categorized Diff & R&R Workbench** (`build_review_html.py`, `validate_html.py`, `apply_decisions.py`, `latexdiff_runner.py`) with KaTeX rendering, 3-part rationale cards (`why`, `evidence_basis`, deterministic downstream `consequences`), browser `decisions.json` export, SHA-256 context-anchored patching, declared-delta verification, and point-by-point `response_letter.tex` generation.
+  - [`paper-rigor`](skills/paper-rigor/SKILL.md): Decimal-exact `number_trace.py` (coincidental-match $p_{\text{coinc}}$ specificity scoring + `trace.json` row/column selector verification + LaTeX macro emission), data-first figure verification, and statistical quantifier/estimand checks (replacing legacy `paper-audit`).
+  - [`code-release`](skills/code-release/SKILL.md): AST/tokenizer `release_audit.py` (`CR101`–`CR204` mapped to **JASA ACS Reproducibility** & **NeurIPS Checklists**) and hardened double-blind `anonymize_code.py` (tracked-only default, symlink block, `.ipynb`/Office XML/image/PDF Info+XMP leak scanning; replacing legacy `academic-code-release`).
+- **Hardened `aw_lint` & Evidence Parity Engine (`--compare`)**:
+  - Separated bibliographic `CITE_TOK` from cross-reference `XREF_TOK`; fixed `\\[2pt]` linebreak handling before `\[...\]`; preserved `95\%` units, `\{...\}` math delimiters, `\sin x` vs. `\sinx` control-sequence spacing, and full `\newcommand`/`\def` macro bodies.
+  - Added display-equation order checks, empirical decimal sequence & `tabular` row-binding checks, logical/quantifier parity (`sufficient` vs. `necessary`, `pointwise` vs. `uniform`), advisory `hedge_shifts`, `--declared-deltas` verification, `git:<rev>:<path>` comparison support, CommonMark fence & currency-safe Markdown math lexing, footnote-isolated sentence length checks, dialect-aware `biblatex` (`\parencite` $\rightarrow$ `\textcite`) vs. `natbib` (`\citep` $\rightarrow$ `\citet`) grammar checks, and vendored standalone packaging (`tools/sync_vendor.py`).
+
 ## 0.3.0 - 2026-12-18
 
 - Added [`references/figures-and-tables.md`](skills/academic-writing/references/figures-and-tables.md) synthesizing figure, table, plot, diagram, caption, and layout craft rules adapted from Princeton Z-Lab's *Figure & Table Guide* (Self-Contained Skim Test, `\captionsetup{font=footnotesize}`, vector `.pdf` & headless Chrome `--print-to-pdf` + `pdfcrop` workflow, pure-black academic diagram contrast vs. gray web cards, Arial/Helvetica labels at 100%-zoom caption size, round Y-axis ticks, zero vertical table rules, meaningful decimal precision, full-width primary figures, and symmetric subfigures).

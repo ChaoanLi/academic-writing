@@ -20,5 +20,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install pytest
         run: python -m pip install pytest
+      - name: Verify standalone skill vendor sync
+        run: python tools/sync_vendor.py --check
       - name: Run unit and packaging tests
         run: python -m pytest

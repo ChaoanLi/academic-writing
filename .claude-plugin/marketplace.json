@@ -4,14 +4,15 @@
     "name": "Chaoan Li"
   },
   "metadata": {
-    "description": "Academic writing and structural diagnostics for mathematics, statistics, UQ, and machine learning."
+    "description": "Academic manuscript writing, interactive HTML review & R&R workbench, numerical/code rigor verification, and JASA/NeurIPS reproducible code release.",
+    "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "academic-writing",
       "source": "./",
-      "description": "LaTeX- and Markdown-aware exposition linting, figure/table & citation craft checks, evidence-locked prose revision, and notation, proof-structure, and empirical-gap triage.",
-      "version": "0.3.0",
+      "description": "Four standalone skills: academic-writing, paper-workbench, paper-rigor, and code-release.",
+      "version": "1.0.0",
       "category": "productivity"
     }
   ]

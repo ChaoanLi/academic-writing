@@ -1,15 +1,19 @@
-"""Prose, structural, mathematical-grammar, and proof diagnostics on LexedDocument."""
+"""Prose, structural, mathematical-grammar, float-craft, and proof diagnostics on LexedDocument."""
 from __future__ import annotations
 
 import math
 import re
 from dataclasses import asdict, dataclass
 
-from .lexer import CODE_TOK, DISPLAY_TOK, INLINE_TOK, REF_TOK, LexedDocument
+from .lexer import CITE_TOK, CODE_TOK, DISPLAY_TOK, FOOT_TOK, INLINE_TOK, XREF_TOK, HeadingSpan, LexedDocument
 from .profiles import load_standard_terms
 
 ABBREV_RE = re.compile(
-    r"\b(?:e\.g|i\.e|cf|resp|vs|et\s+al|Fig|Figs|Eq|Eqs|Sec|Secs|Thm|Thms|Lem|Lems|Prop|Props|Cor|Def|Defs|Assump|Ch|No|Vol|pp|Dr|Prof|Mr|Mrs|Ms|approx)\."
+    r"(?:"
+    r"\bi\.i\.d\.|\ba\.s\.|\bw\.r\.t\.|\bw\.l\.o\.g\.|\bw\.p\.|\bs\.t\.|\be\.g\.|\bi\.e\.|"
+    r"\b(?:cf|resp|vs|et\s+al|Fig|Figs|Eq|Eqs|Sec|Secs|Sect|Sects|Thm|Thms|Lem|Lems|"
+    r"Prop|Props|Cor|Def|Defs|Assump|Alg|Algs|Tab|Tabs|App|Ref|Refs|Ch|No|Vol|pp|Dr|Prof|Mr|Mrs|Ms|approx)\."
+    r")"
 )
 
 WORD_RE = re.compile(r"\b(?:[A-Za-z]{2,}|[aAI])\b")
@@ -75,7 +79,7 @@ THROAT_CLEARING = [
 
 MILD_COND_RE = re.compile(r"\bunder\s+mild\s+(?:regularity\s+)?(?:conditions|assumptions)\b", re.I)
 EXPLICIT_ASSUMP_ANCHOR_RE = re.compile(
-    rf"(?:\b(?:Assumptions?|Conditions?)\s+(?:\d+[A-Za-z]?|[A-Z]\d*)\b|\b(?:Assumptions?|Conditions?)\s*{REF_TOK}|{REF_TOK})",
+    rf"(?:\b(?:Assumptions?|Conditions?)\s+(?:\d+[A-Za-z]?|[A-Z]\d*)\b|\b(?:Assumptions?|Conditions?)\s*{XREF_TOK}|{CITE_TOK})",
     re.I,
 )
 
@@ -90,16 +94,18 @@ REVISION_NARRATIVE_RE = re.compile(
 )
 
 META_NARRATION_RE = re.compile(
-    r"\bin\s+this\s+(?:section|subsection),\s+we\s+will\s+(?:discuss|present|introduce|describe)\b"
-    r"|\bthe\s+(?:following|below)\s+(?:table|figure|paragraph)\s+(?:presents|describes|shows|compares)\b",
+    r"\bin\s+this\s+(?:section|subsection),\s+we\s+(?:will\s+)?(?:discuss|present|introduce|describe|analyze|examine)\b"
+    r"|\bthe\s+(?:(?:following|below)\s+(?:table|figure|paragraph)|(?:table|figure)\s+below)\s+(?:presents|describes|shows|compares|summarizes)\b",
     re.I,
 )
 
 CONTRACTION_RE = re.compile(
     r"\b(?:isn['’]t|aren['’]t|wasn['’]t|weren['’]t|don['’]t|doesn['’]t|didn['’]t|"
     r"can['’]t|couldn['’]t|won['’]t|wouldn['’]t|shouldn['’]t|haven['’]t|hasn['’]t|hadn['’]t|"
-    r"it['’]s|that['’]s|there['’]s|here['’]s|let['’]s|we['’]re|they['’]re|you['’]re|"
-    r"we['’]ve|they['’]ve|I['’]m|we['’]ll|they['’]ll)\b",
+    r"it['’]s|that['’]s|there['’]s|here['’]s|let['’]s|he['’]s|she['’]s|who['’]s|what['’]s|"
+    r"we['’]re|they['’]re|you['’]re|we['’]ve|they['’]ve|you['’]ve|I['’]m|"
+    r"we['’]ll|they['’]ll|you['’]ll|he['’]ll|she['’]ll|it['’]ll|that['’]ll|I['’]ll|"
+    r"we['’]d|they['’]d|you['’]d|he['’]d|she['’]d|it['’]d|I['’]d)\b",
     re.I,
 )
 
@@ -155,9 +161,51 @@ class Finding:
 
 
 def _neutralize_abbrevs(text: str) -> str:
-    # Same-length replacement of trailing '.' in abbreviations and '...' ellipses
+    """Same-length replacement of '.' inside abbreviations, ellipses, and decimal numbers."""
     t = re.sub(r"\.\.\.", "\u00b7\u00b7\u00b7", text)
-    return ABBREV_RE.sub(lambda m: m.group(0)[:-1] + "\u00b7", t)
+    t = re.sub(r"(?<=\d)\.(?=\d)", "\u00b7", t)
+    return ABBREV_RE.sub(lambda m: m.group(0).replace(".", "\u00b7"), t)
+
+
+def _split_paragraphs_with_offsets(doc: LexedDocument, text: str) -> list[tuple[int, str]]:
+    """Split text into paragraphs respecting raw whitespace-only blank lines and heading boundaries."""
+    cuts = [0, len(text)]
+    for m_blank in re.finditer(r"\n[ \t]*\n", doc.raw):
+        cuts.append(m_blank.start())
+        cuts.append(m_blank.end())
+    for h in doc.headings:
+        cuts.append(h.start)
+        cuts.append(h.end)
+    ordered = sorted(set(c for c in cuts if 0 <= c <= len(text)))
+    paras: list[tuple[int, str]] = []
+    for a, b in zip(ordered, ordered[1:]):
+        if b > a:
+            seg = text[a:b]
+            if WORD_RE.search(seg) or INLINE_TOK in seg:
+                paras.append((a, seg))
+    return paras
+
+
+def _enclosing_sentence_window(neut_text: str, start: int, end: int) -> str:
+    sent_l = max(
+        neut_text.rfind(".", 0, start),
+        neut_text.rfind("!", 0, start),
+        neut_text.rfind("?", 0, start),
+        neut_text.rfind("\n\n", 0, start),
+    )
+    sent_l = 0 if sent_l < 0 else sent_l + 1
+    next_stops = [
+        p
+        for p in (
+            neut_text.find(".", end),
+            neut_text.find("!", end),
+            neut_text.find("?", end),
+            neut_text.find("\n\n", end),
+        )
+        if p >= 0
+    ]
+    sent_r = min(next_stops) if next_stops else len(neut_text)
+    return neut_text[sent_l:sent_r]
 
 
 def analyze_documents(
@@ -178,7 +226,10 @@ def analyze_documents(
     total_bold_items = 0
 
     all_labels: dict[str, int] = {}
+    label_first_loc: dict[str, tuple[LexedDocument, int]] = {}
     all_refs: set[str] = set()
+    ref_first_loc: dict[str, tuple[LexedDocument, int]] = {}
+    all_aux_labels: set[str] = set()
     all_cites_total = 0
     all_cites_unique: set[str] = set()
 
@@ -189,74 +240,91 @@ def analyze_documents(
         tag = "PROT" if doc.is_protected(offset) else "OWN"
         findings.append(Finding(rule_id, severity, tag, doc.path, line, col, match, message))
 
+    allow_rasters = bool(profile.get("allow_raster_figures", False))
+    min_cap_words = int(profile.get("min_caption_words", 6))
+    min_float_sec_words = int(profile.get("min_float_section_words", 8))
+    contraction_sev = str(profile.get("contraction_severity", "REVIEW"))
+
     for doc in docs:
         all_cites_total += sum(doc.cite_counts.values())
         all_cites_unique.update(doc.cite_counts.keys())
+        all_aux_labels.update(doc.external_aux_labels)
+
         for lbl, cnt in doc.label_counts.items():
             all_labels[lbl] = all_labels.get(lbl, 0) + cnt
-            if cnt > 1:
-                m_dup = re.search(rf"\\label\s*\{{\s*{re.escape(lbl)}\s*\}}", doc.raw)
-                off = m_dup.start() if m_dup else 0
-                add_finding(doc, off, "AW902", "ERROR", lbl, f"Duplicate \\label{{{lbl}}} defined {cnt} times in {doc.path}.")
-        all_refs.update(doc.ref_counts.keys())
+            if lbl not in label_first_loc:
+                m_lbl = re.search(rf"\\label\s*\{{\s*{re.escape(lbl)}\s*\}}", doc.raw)
+                label_first_loc[lbl] = (doc, m_lbl.start() if m_lbl else 0)
 
-        # Hidden prompt injection checks (AW901)
-        for line_no, tok in doc.hidden_prompt_hits:
-            off = 0 if line_no <= 1 else doc.newline_offsets[min(line_no - 2, len(doc.newline_offsets) - 1)] + 1
-            findings.append(
-                Finding(
-                    "AW901",
-                    "ERROR",
-                    "OWN",
-                    doc.path,
-                    line_no,
-                    1,
-                    tok,
-                    "Suspicious hidden-text or prompt-injection pattern inside manuscript.",
-                )
+        for r_key in doc.ref_counts:
+            all_refs.add(r_key)
+            if r_key not in ref_first_loc:
+                ref_first_loc[r_key] = (doc, doc.ref_offsets.get(r_key, 0))
+
+        # Unclosed protection directive check (AW904)
+        for u_off in doc.unclosed_protect_offsets:
+            add_finding(
+                doc,
+                u_off,
+                "AW904",
+                "WARNING",
+                "protect-begin",
+                "Unclosed 'aw:protect-begin' directive; protected to end-of-file as fail-safe, add matching 'protect-end'.",
             )
 
-        # Math notation & quantifier findings from lexer
-        for line_no, kind, snippet in doc.stacked_math_hits:
-            if not doc.is_line_ignored(line_no, "AW403"):
-                findings.append(Finding("AW403", "REVIEW", "OWN", doc.path, line_no, 1, snippet, f"{kind} in formula; consider flatter notation if readable."))
-        for line_no, snippet in doc.quantifier_hits:
-            if not doc.is_line_ignored(line_no, "AW402"):
-                findings.append(Finding("AW402", "WARNING", "OWN", doc.path, line_no, 1, snippet, "Logic symbol used as prose shorthand; prefer English words ('for all', 'there exists', 'implies')."))
-        for line_no, steps in doc.silent_align_hits:
-            if not doc.is_line_ignored(line_no, "AW502"):
-                findings.append(Finding("AW502", "INFO", "OWN", doc.path, line_no, 1, f"{steps} steps", f"Multi-line display chain ({steps} steps) has no inline \\text/\\intertext; verify prose justifies non-trivial steps."))
+        # Hidden prompt injection / white-text checks (AW901) routed through add_finding
+        for h_off, h_sev, tok in doc.hidden_prompt_hits:
+            msg = (
+                "Suspicious prompt-injection instruction inside manuscript."
+                if h_sev == "ERROR"
+                else "White or near-zero-size text styling; verify this is benign layout styling rather than hidden text."
+            )
+            add_finding(doc, h_off, "AW901", h_sev, tok[:60], msg)
 
-        # Citation spacing & \citep grammatical-subject findings (AW210)
+        # Math notation & quantifier findings routed through add_finding (consistent PROT & aw-ignore!)
+        for m_off, kind, snippet in doc.stacked_math_hits:
+            add_finding(doc, m_off, "AW403", "REVIEW", snippet, f"{kind} in formula; consider flatter notation if readable.")
+        for q_off, snippet in doc.quantifier_hits:
+            add_finding(doc, q_off, "AW402", "WARNING", snippet, "Logic symbol used as prose shorthand; prefer English words ('for all', 'there exists', 'implies').")
+        for a_off, steps in doc.silent_align_hits:
+            add_finding(doc, a_off, "AW502", "INFO", f"{steps} steps", f"Multi-line display chain ({steps} steps) has no inline \\text/\\intertext; verify prose justifies non-trivial steps.")
+
+        # Citation spacing & parenthetical grammatical-subject findings (AW210)
         for off, snippet, msg in doc.cite_grammar_hits:
             add_finding(doc, off, "AW210", "WARNING", snippet, msg)
 
         # Figure & Table craft findings (AW601, AW602, AW603, AW605)
         for off, spec_p in doc.vertical_rule_tables:
             add_finding(doc, off, "AW601", "REVIEW", spec_p, "Table uses vertical lines ('|' or \\vline); remove vertical lines and use booktabs horizontal rules.")
-        for off, img_p in doc.raster_figure_hits:
-            add_finding(doc, off, "AW602", "REVIEW", img_p, "Raster image (.png/.jpg) in \\includegraphics; export plots and diagrams as vector .pdf (keep raster only for photos/screenshots).")
-        for off, cap_p, cap_w in doc.short_caption_hits:
-            add_finding(doc, off, "AW603", "REVIEW", f"{cap_w} words: {cap_p}", "Telegraphic figure/table caption (<6 words); make core captions self-contained so readers grasp the setup and takeaway at a glance.")
+        if not allow_rasters:
+            for off, img_p in doc.raster_figure_hits:
+                add_finding(doc, off, "AW602", "REVIEW", img_p, "Raster image (.png/.jpg) in figure; prefer vector .pdf for plots and diagrams (keep raster only for photos/heatmaps).")
+        for off, cap_p, cap_w in doc.caption_records:
+            if cap_w == 0:
+                add_finding(doc, off, "AW603", "WARNING", "empty caption", "Empty figure/table caption; provide a self-contained caption stating setup and takeaway.")
+            elif cap_w < min_cap_words:
+                add_finding(doc, off, "AW603", "REVIEW", f"{cap_w} words: {cap_p}", f"Telegraphic figure/table caption (<{min_cap_words} words); make core captions self-contained.")
 
         # Float-only sections/subsections (AW605)
-        if doc.headings and doc.float_records:
+        if min_float_sec_words > 0 and doc.headings and doc.float_records:
+            inp_lines = {ln for _, ln in doc.input_targets}
             for idx_h, h in enumerate(doc.headings):
                 next_h = doc.headings[idx_h + 1] if idx_h + 1 < len(doc.headings) else None
-                # Skip parent section if immediately followed by a child subsection with no floats in between
                 seg_end = next_h.start if next_h is not None else len(doc.masked_prose)
-                enclosed_floats = [fl for fl in doc.float_records if h.end <= fl[0] < seg_end]
+                enclosed_floats = [fl for fl in doc.float_records if h.end <= fl.start < seg_end]
                 if not enclosed_floats:
                     continue
-                # Blank out the float spans inside [h.end, seg_end] to count non-caption body words
+                end_line, _ = doc.offset_to_line_col(seg_end)
+                if any(h.line <= ln <= end_line for ln in inp_lines):
+                    continue
                 seg_chars = list(doc.masked_prose[h.end:seg_end])
-                for fl_s, fl_e, _, _ in enclosed_floats:
-                    rel_s = max(0, fl_s - h.end)
-                    rel_e = min(len(seg_chars), fl_e - h.end)
+                for fl in enclosed_floats:
+                    rel_s = max(0, fl.start - h.end)
+                    rel_e = min(len(seg_chars), fl.end - h.end)
                     for k in range(rel_s, rel_e):
                         seg_chars[k] = " "
                 non_float_words = WORD_RE.findall("".join(seg_chars))
-                if len(non_float_words) < 8:
+                if len(non_float_words) < min_float_sec_words:
                     add_finding(doc, h.start, "AW605", "REVIEW", h.title[:60], "Section/subsection contains a figure or table with almost no explanatory body text.")
 
         # Headings & single-subsection check
@@ -267,7 +335,6 @@ def analyze_documents(
             if h.level == 4 and not profile.get("allow_paragraph_headings", False):
                 add_finding(doc, h.start, "AW301", "REVIEW", h.title[:60], f"Run-in \\paragraph heading under profile {profile_name!r}; prefer topic sentences.")
 
-        # Check section with exactly one subsection
         cur_sec: HeadingSpan | None = None
         sub_cnt = 0
         for h in doc.headings:
@@ -299,33 +366,28 @@ def analyze_documents(
                     f"Substantial proof ({pf.word_count} prose words, {pf.display_count} displays) lacks an opening outline or stage decomposition.",
                 )
 
-        # Prose words, punctuation, and sentence/paragraph analysis on unified masked_prose
+        # Prose words, punctuation, and sentence/paragraph analysis
         mp = doc.masked_prose
+        neut = _neutralize_abbrevs(mp)
         doc_words = WORD_RE.findall(mp)
         total_words += len(doc_words)
 
-        # Exclude citation-separator semicolons: REF_TOK ; REF_TOK
-        mp_no_cit_semi = re.sub(rf"{REF_TOK}\s*;", f"{REF_TOK} ", mp)
+        # Exclude ONLY semicolons separating adjacent citations (e.g., (\cite{a}; \cite{b})), never '\cite{a}; however,'
+        mp_no_cit_semi = re.sub(rf"{CITE_TOK}\s*;\s*(?={CITE_TOK})", f"{CITE_TOK}  ", mp)
         doc_semis = mp_no_cit_semi.count(";")
         total_semis += doc_semis
 
-        # Em-dashes: ---, —, or spaced -- / spaced en-dash
         for m_em in re.finditer(r"---|—|(?<=\w)[ \t]+(?:--|–)[ \t]+(?=\w)", mp):
             total_emdashes += 1
             add_finding(doc, m_em.start(), "AW103", "INFO", m_em.group(0).strip(), "Em-dash parenthetical; verify whether commas, parentheses, or a separate sentence is clearer.")
 
-        # Paragraph-by-paragraph scans (preserving exact offsets!)
-        for m_para in re.finditer(r"(?:[^\n][^\n]*\n?)+", mp):
-            p_text = m_para.group(0)
-            if not WORD_RE.search(p_text):
-                continue
-            p_start = m_para.start()
-            p_no_cit = re.sub(rf"{REF_TOK}\s*;", f"{REF_TOK} ", p_text)
+        # Paragraph-by-paragraph scans (respecting blank lines and heading boundaries!)
+        for p_start, p_text in _split_paragraphs_with_offsets(doc, mp):
+            p_no_cit = re.sub(rf"{CITE_TOK}\s*;\s*(?={CITE_TOK})", f"{CITE_TOK}  ", p_text)
             if p_no_cit.count(";") >= 2:
                 semi_pos = p_no_cit.find(";")
                 add_finding(doc, p_start + max(0, semi_pos), "AW102", "REVIEW", "; ... ;", "Paragraph uses multiple prose semicolons; consider splitting independent clauses with periods.")
 
-            # Connective clustering inside one paragraph
             moreovers = list(re.finditer(r"\bmoreover\b", p_text, flags=re.I))
             total_moreover += len(moreovers)
             conn_cluster = list(re.finditer(r"\b(?:moreover|furthermore|additionally)\b", p_text, flags=re.I))
@@ -339,7 +401,7 @@ def analyze_documents(
                     f"Stacked additive connectors ({len(conn_cluster)} in one paragraph); let causal sentence order carry transitions.",
                 )
 
-        # Pattern scans across whole masked_prose (finds multi-line matches & multiple hits per line!)
+        # Pattern scans across masked_prose
         for rule_id, sev, label, pat in STOCK_CLICHES:
             for m in pat.finditer(mp):
                 add_finding(doc, m.start(), rule_id, sev, " ".join(m.group(0).split()), f"{label}: prefer plain, evidence-specific phrasing.")
@@ -351,12 +413,7 @@ def analyze_documents(
         for m_mc in MILD_COND_RE.finditer(mp):
             if doc.is_in_abstract(m_mc.start()):
                 continue
-            # Restrict anchor search strictly to the enclosing sentence
-            sent_l = max(mp.rfind(".", 0, m_mc.start()), mp.rfind("!", 0, m_mc.start()), mp.rfind("?", 0, m_mc.start()), mp.rfind("\n\n", 0, m_mc.start()))
-            sent_l = 0 if sent_l < 0 else sent_l + 1
-            next_stops = [p for p in (mp.find(".", m_mc.end()), mp.find("!", m_mc.end()), mp.find("?", m_mc.end()), mp.find("\n\n", m_mc.end())) if p >= 0]
-            sent_r = min(next_stops) if next_stops else len(mp)
-            window = mp[sent_l:sent_r]
+            window = _enclosing_sentence_window(neut, m_mc.start(), m_mc.end())
             if not EXPLICIT_ASSUMP_ANCHOR_RE.search(window):
                 add_finding(
                     doc,
@@ -378,29 +435,24 @@ def analyze_documents(
             add_finding(doc, m_mn.start(), "AW303", "REVIEW", " ".join(m_mn.group(0).split()), "Meta-document narration; lead directly with the mathematical object or empirical finding.")
 
         for m_ct in CONTRACTION_RE.finditer(mp):
-            add_finding(doc, m_ct.start(), "AW208", "WARNING", m_ct.group(0), "Contraction in academic prose; expand to full form (e.g., 'do not', 'is not', 'cannot').")
+            add_finding(doc, m_ct.start(), "AW208", contraction_sev, m_ct.group(0), "Contraction in academic prose; expand to full form (e.g., 'do not', 'is not', 'cannot').")
 
         for m_cb in UNBACKED_COMMON_BELIEF_RE.finditer(mp):
-            sent_l = max(mp.rfind(".", 0, m_cb.start()), mp.rfind("!", 0, m_cb.start()), mp.rfind("?", 0, m_cb.start()), mp.rfind("\n\n", 0, m_cb.start()))
-            sent_l = 0 if sent_l < 0 else sent_l + 1
-            next_stops = [p for p in (mp.find(".", m_cb.end()), mp.find("!", m_cb.end()), mp.find("?", m_cb.end()), mp.find("\n\n", m_cb.end())) if p >= 0]
-            sent_r = min(next_stops) if next_stops else len(mp)
-            if REF_TOK not in mp[sent_l:sent_r]:
+            window = _enclosing_sentence_window(neut, m_cb.start(), m_cb.end())
+            if CITE_TOK not in window:
                 add_finding(
                     doc,
                     m_cb.start(),
                     "AW209",
                     "REVIEW",
                     m_cb.group(0),
-                    "Claim of what is 'commonly assumed / widely believed' without an in-sentence citation; cite a source or rephrase directly.",
+                    "Claim of what is 'commonly assumed / widely believed' without an in-sentence bibliographic citation; cite a source or rephrase directly.",
                 )
 
         # Coined Title-Case noun clusters (AW206)
-        neut = _neutralize_abbrevs(mp)
         for m_tc in re.finditer(r"\b([A-Z][a-z]{2,}(?:[-\s]+[A-Z][a-z]{2,}){2,})\b", neut):
             phrase = " ".join(m_tc.group(1).split())
-            norm_phrase = phrase.lower()
-            if norm_phrase in std_terms:
+            if phrase.lower() in std_terms:
                 continue
             tokens = re.split(r"[-\s]+", phrase)
             if tokens[0] in ALLOWED_PROPER_STARTS:
@@ -420,18 +472,25 @@ def analyze_documents(
                     "Suspected coined Title-Case buzzword label; prefer standard lowercase mathematical terms.",
                 )
 
-        # Sentence segmentation (linear-time, zero-backtracking, abbreviation-safe) for AW401 / AW104
+        # Sentence segmentation (isolating footnotes from host sentences so footnotes never bloat host sentence length!)
         max_slen = profile.get("long_sentence_words", 42)
-        for m_pblock in re.finditer(r"(?:[^\n][^\n]*\n?)+", neut):
-            pb_txt = m_pblock.group(0)
-            pb_off = m_pblock.start()
-            for m_sent in re.finditer(r"[^.!?]+[.!?]", pb_txt):
-                s_txt = m_sent.group(0)
-                s_strip = s_txt.lstrip()
-                lead_ws = len(s_txt) - len(s_strip)
-                s_off = pb_off + m_sent.start() + lead_ws
+        neut_host_chars = list(neut)
+        fn_segments: list[tuple[int, str]] = []
+        for fn_s, fn_e in doc.footnote_ranges:
+            fn_segments.append((fn_s, neut[fn_s:fn_e]))
+            for k in range(fn_s, min(fn_e, len(neut_host_chars))):
+                if neut_host_chars[k] != "\n":
+                    neut_host_chars[k] = " "
+        neut_host = "".join(neut_host_chars)
 
-                # Symbol-start sentence check: begins with INLINE_TOK
+        sentence_regions: list[tuple[int, str]] = _split_paragraphs_with_offsets(doc, neut_host) + fn_segments
+        for reg_off, reg_txt in sentence_regions:
+            for m_sent in re.finditer(r"[^.!?]+[.!?]", reg_txt):
+                s_txt = m_sent.group(0)
+                s_strip = s_txt.lstrip(" \t\r\n" + FOOT_TOK)
+                lead_ws = len(s_txt) - len(s_strip)
+                s_off = reg_off + m_sent.start() + lead_ws
+
                 if s_strip.startswith(INLINE_TOK):
                     raw_near = doc.raw[s_off : min(len(doc.raw), s_off + 30)]
                     if not re.match(r"^\$\s*\\(?:square|Box|blacksquare|qed)\b", raw_near):
@@ -457,45 +516,86 @@ def analyze_documents(
                             f"Long sentence ({w_in_sent} words > {max_slen}); consider splitting if it stacks multiple subordinate clauses.",
                         )
 
+    # Cross-document duplicate label check (AW902)
+    for lbl, cnt in sorted(all_labels.items()):
+        if cnt > 1 and lbl in label_first_loc:
+            d_loc, off_loc = label_first_loc[lbl]
+            add_finding(d_loc, off_loc, "AW902", "ERROR", lbl, f"Duplicate \\label{{{lbl}}} defined {cnt} times across scanned files.")
+
     # Cross-file unresolved reference check (AW903) and unreferenced figure/table check (AW604)
     if docs and docs[0].is_tex and not unresolved_inputs:
         has_unfollowed = any(d.input_targets for d in docs) and len(docs) == 1
+        is_partial_fragment = len(docs) == 1 and "\\begin{document}" not in docs[0].raw and "\\documentclass" not in docs[0].raw
+        known_labels = set(all_labels.keys()) | all_aux_labels
         if not has_unfollowed:
-            for r_key in sorted(all_refs - set(all_labels.keys())):
-                findings.append(
-                    Finding(
-                        "AW903",
-                        "WARNING",
-                        "OWN",
-                        docs[0].path,
-                        1,
-                        1,
-                        r_key,
-                        f"Reference to undefined label {r_key!r} across scanned files.",
-                    )
+            undef_sev = "INFO" if is_partial_fragment else "WARNING"
+            for r_key in sorted(all_refs - known_labels):
+                d_ref, off_ref = ref_first_loc.get(r_key, (docs[0], 0))
+                add_finding(
+                    d_ref,
+                    off_ref,
+                    "AW903",
+                    undef_sev,
+                    r_key,
+                    f"Reference to undefined label {r_key!r} across scanned files"
+                    + (" (partial section fragment; pass main.tex --follow-inputs for project-wide check)." if is_partial_fragment else "."),
                 )
-            for doc in docs:
-                for fl_start, _, fl_env, fl_labels in doc.float_records:
-                    if not fl_labels:
-                        add_finding(
-                            doc,
-                            fl_start,
-                            "AW604",
-                            "REVIEW",
-                            fl_env,
-                            f"Float ({fl_env}) has no \\label and cannot be referenced in text; every figure and table should be referenced.",
-                        )
-                    elif not any(lbl in all_refs for lbl in fl_labels):
-                        add_finding(
-                            doc,
-                            fl_start,
-                            "AW604",
-                            "WARNING",
-                            ",".join(fl_labels),
-                            f"Float ({fl_env} {fl_labels[0]!r}) is never referenced in body text.",
-                        )
 
-    # Document-level density advisories (skipped if snippet profile or empty prose)
+            # Build total reference counts across all docs so we can subtract internal float self-references
+            global_ref_counts: dict[str, int] = {}
+            for d in docs:
+                for rk, rc in d.ref_counts.items():
+                    global_ref_counts[rk] = global_ref_counts.get(rk, 0) + rc
+
+            if not is_partial_fragment:
+                for doc in docs:
+                    for fl in doc.float_records:
+                        int_counts: dict[str, int] = {}
+                        for ir in fl.internal_refs:
+                            int_counts[ir] = int_counts.get(ir, 0) + 1
+
+                        def _has_ext_ref(lbl_key: str) -> bool:
+                            return global_ref_counts.get(lbl_key, 0) - int_counts.get(lbl_key, 0) > 0
+
+                        if not fl.parent_labels and not fl.sub_labels:
+                            add_finding(
+                                doc,
+                                fl.start,
+                                "AW604",
+                                "REVIEW",
+                                fl.env,
+                                f"Float ({fl.env}) has no \\label and cannot be referenced in text; every figure and table should be referenced.",
+                            )
+                        elif fl.parent_labels and not any(_has_ext_ref(pl) for pl in fl.parent_labels):
+                            if fl.sub_labels and any(_has_ext_ref(sl) for sl in fl.sub_labels):
+                                add_finding(
+                                    doc,
+                                    fl.start,
+                                    "AW604",
+                                    "REVIEW",
+                                    ",".join(fl.parent_labels),
+                                    f"Parent float ({fl.env} {fl.parent_labels[0]!r}) is never referenced directly in body text (only subfigure labels are referenced).",
+                                )
+                            else:
+                                add_finding(
+                                    doc,
+                                    fl.start,
+                                    "AW604",
+                                    "WARNING",
+                                    ",".join(fl.parent_labels),
+                                    f"Float ({fl.env} {fl.parent_labels[0]!r}) is never referenced in body text.",
+                                )
+                        elif not fl.parent_labels and fl.sub_labels and not any(_has_ext_ref(sl) for sl in fl.sub_labels):
+                            add_finding(
+                                doc,
+                                fl.start,
+                                "AW604",
+                                "WARNING",
+                                ",".join(fl.sub_labels),
+                                f"Subfigure float ({fl.env}) labels are never referenced in body text.",
+                            )
+
+    # Document-level density advisories
     total_headings = sum(sec_counts.values())
     words_per_heading = (total_words / total_headings) if (total_headings > 0 and total_words > 0) else None
     semi_per_1k = (total_semis * 1000.0 / total_words) if total_words > 0 else None

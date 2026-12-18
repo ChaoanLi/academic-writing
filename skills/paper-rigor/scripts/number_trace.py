@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Decimal-exact manuscript numerical provenance tracer (Discovery & Manifest Verification).
+
+Fixes legacy number_audit flaws:
+- Sign-preserving (never uses abs() to mask sign flips).
+- Exact Decimal rounding (ROUND_HALF_UP and ROUND_HALF_EVEN) instead of binary float round().
+- No global 1 - v complement matching unless explicitly declared on a manifest item.
+- Follows \\input / \\include via aw_lint and sees numbers inside \\textbf{...}, \\num{...}, and tables.
+- Computes coincidental-match probability p_coinc in Discovery Mode and flags multi-cell hits AMBIGUOUS.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import decimal
+import json
+import math
+import pathlib
+import re
+import sys
+from dataclasses import asdict, dataclass
+
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+VENDOR_DIR = SCRIPT_DIR / "_vendor"
+SIBLING_DIR = SCRIPT_DIR.parents[1] / "academic-writing" / "scripts"
+for cand_dir in (VENDOR_DIR, SIBLING_DIR):
+    if cand_dir.is_dir() and str(cand_dir) not in sys.path:
+        sys.path.insert(0, str(cand_dir))
+
+from aw_lint.lexer import lex_file
+
+EMPIRICAL_DEC_RE = re.compile(r"(?<![A-Za-z0-9_\\^])([-+]?\d+\.\d+)(%?)(?![A-Za-z0-9_]|\.\d)")
+CELL_NUM_RE = re.compile(r"^[-+]?(?:\d+\.\d+|\.\d+|\d+)(?:[eE][-+]?\d+)?$")
+
+
+@dataclass(frozen=True)
+class ResultCell:
+    raw: str
+    dec: decimal.Decimal
+    file: str
+    row_index: int
+    row_dict: dict[str, str]
+    column: str
+
+
+@dataclass(frozen=True)
+class TraceVerdict:
+    item_id: str
+    status: str  # VERIFIED, ROUNDING_CONSISTENT, CANDIDATE_UNIQUE, AMBIGUOUS, CONTRADICTED, UNBOUND, UNMATCHED, SOURCE_MISSING
+    path: str
+    displayed: str
+    detail: str
+    p_coincidental: float | None = None
+
+
+def _quantize_matches(val: decimal.Decimal, target: decimal.Decimal, decimals: int) -> tuple[bool, bool]:
+    """Return (exact_match, rounding_consistent)."""
+    if val == target:
+        return True, True
+    q = decimal.Decimal(10) ** (-decimals)
+    for mode in (decimal.ROUND_HALF_UP, decimal.ROUND_HALF_EVEN):
+        try:
+            if val.quantize(q, rounding=mode) == target:
+                return False, True
+        except decimal.InvalidOperation:
+            continue
+    return False, False
+
+
+def load_result_cells(paths: list[pathlib.Path], exclude: list[str] | None = None) -> list[ResultCell]:
+    excl = exclude or []
+    files: list[pathlib.Path] = []
+    for p in paths:
+        if p.is_file():
+            files.append(p)
+        elif p.is_dir():
+            files.extend(sorted(p.rglob("*.csv")))
+            files.extend(sorted(p.rglob("*.json")))
+    cells: list[ResultCell] = []
+    for fp in files:
+        if any(w in fp.name for w in excl):
+            continue
+        if fp.suffix.lower() == ".csv":
+            with open(fp, encoding="utf-8-sig", newline="") as fh:
+                rows = list(csv.reader(fh))
+            if not rows:
+                continue
+            hdr = [h.strip() for h in rows[0]]
+            for r_idx, row in enumerate(rows[1:], start=1):
+                r_map = {hdr[i]: row[i].strip() for i in range(min(len(hdr), len(row)))}
+                for col_name, raw_val in r_map.items():
+                    s_val = raw_val.strip()
+                    if CELL_NUM_RE.match(s_val):
+                        try:
+                            cells.append(ResultCell(s_val, decimal.Decimal(s_val), fp.as_posix(), r_idx, r_map, col_name))
+                        except decimal.InvalidOperation:
+                            pass
+        elif fp.suffix.lower() == ".json":
+            try:
+                obj = json.loads(fp.read_text(encoding="utf-8"), parse_float=decimal.Decimal)
+            except Exception:
+                continue
+            _flatten_json_cells(obj, fp.as_posix(), "", cells)
+    return cells
+
+
+def _flatten_json_cells(obj: object, file_label: str, prefix: str, out: list[ResultCell]) -> None:
+    if isinstance(obj, dict):
+        str_fields = {k: str(v) for k, v in obj.items() if isinstance(v, (str, int)) and not isinstance(v, bool)}
+        for k, v in obj.items():
+            key_path = f"{prefix}.{k}" if prefix else k
+            if isinstance(v, (int, float, decimal.Decimal)) and not isinstance(v, bool):
+                s_v = str(v)
+                try:
+                    out.append(ResultCell(s_v, decimal.Decimal(s_v), file_label, 0, str_fields, key_path))
+                except decimal.InvalidOperation:
+                    pass
+            elif isinstance(v, (dict, list)):
+                _flatten_json_cells(v, file_label, key_path, out)
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            _flatten_json_cells(item, file_label, f"{prefix}[{idx}]", out)
+
+
+def _strip_active_tex_comments(raw: str) -> str:
+    lines: list[str] = []
+    for line in raw.splitlines():
+        i = 0
+        n = len(line)
+        cut = n
+        while i < n:
+            if line[i] == "%":
+                bs = 0
+                j = i - 1
+                while j >= 0 and line[j] == "\\":
+                    bs += 1
+                    j -= 1
+                if bs % 2 == 0:
+                    cut = i
+                    break
+            i += 1
+        lines.append(line[:cut])
+    return "\n".join(lines)
+
+
+def _manuscript_has_exact_signed_token(active_text: str, disp: str) -> bool:
+    clean = disp.strip()
+    variants = [clean]
+    if clean.endswith("%") and not clean.endswith("\\%"):
+        variants.append(clean[:-1] + "\\%")
+    for v in variants:
+        pat = re.compile(rf"(?<![A-Za-z0-9_.\-+]){re.escape(v)}(?![0-9])")
+        if pat.search(active_text):
+            return True
+    return False
+
+
+def run_discovery_scan(
+    manuscript: pathlib.Path,
+    result_paths: list[pathlib.Path],
+    follow_inputs: bool = True,
+    exclude: list[str] | None = None,
+) -> tuple[list[TraceVerdict], list[str]]:
+    docs, unres = lex_file(manuscript, follow_inputs=follow_inputs)
+    cells = load_result_cells(result_paths, exclude=exclude)
+
+    verdicts: list[TraceVerdict] = []
+    idx_counter = 0
+    for doc in docs:
+        clean_text = _strip_active_tex_comments(doc.raw)
+        for m in EMPIRICAL_DEC_RE.finditer(clean_text):
+            num_str, pct_sym = m.group(1), m.group(2)
+            # Skip obvious width/spacing multipliers right before \textwidth / \linewidth / cm / mm / pt / in
+            tail = clean_text[m.end() : m.end() + 18]
+            if re.match(r"^\s*(?:\\(?:textwidth|linewidth|columnwidth|paperwidth)|cm|mm|pt|in|em|ex)\b", tail):
+                continue
+            idx_counter += 1
+            decimals = len(num_str.split(".")[1])
+            target_dec = decimal.Decimal(num_str)
+            is_pct = pct_sym == "%" or tail.startswith("\\%")
+
+            hits: list[ResultCell] = []
+            for c in cells:
+                cand_val = c.dec * decimal.Decimal(100) if is_pct and abs(c.dec) <= decimal.Decimal(1) else c.dec
+                _, ok = _quantize_matches(cand_val, target_dec, decimals)
+                if ok:
+                    hits.append(c)
+
+            # Coincidental match probability heuristic for d decimals across pool of comparable magnitude
+            in_mag = sum(
+                1
+                for c in cells
+                if abs((c.dec * 100 if is_pct and abs(c.dec) <= 1 else c.dec) - target_dec) <= decimal.Decimal(5)
+            )
+            eff_pool = max(1, in_mag)
+            p_coinc = round(1.0 - ((1.0 - (10.0 ** (-decimals))) ** eff_pool), 4)
+
+            item_id = f"D-{idx_counter:03d}"
+            disp = f"{num_str}{'%' if is_pct else ''}"
+            if not hits:
+                verdicts.append(TraceVerdict(item_id, "UNMATCHED", doc.path, disp, "No matching value in result files.", p_coinc))
+            elif len(hits) == 1 and p_coinc < 0.05:
+                h = hits[0]
+                verdicts.append(
+                    TraceVerdict(
+                        item_id,
+                        "CANDIDATE_UNIQUE",
+                        doc.path,
+                        disp,
+                        f"Unique candidate {h.file}:{h.column}={h.raw} (row {h.row_index}); bind in trace.json to certify.",
+                        p_coinc,
+                    )
+                )
+            else:
+                preview = ", ".join(f"{pathlib.Path(h.file).name}:{h.column}={h.raw}" for h in hits[:3])
+                verdicts.append(
+                    TraceVerdict(
+                        item_id,
+                        "AMBIGUOUS",
+                        doc.path,
+                        disp,
+                        f"{len(hits)} candidate cell(s) ({preview}); p_coinc={p_coinc:.3f} — requires explicit row/col selector.",
+                        p_coinc,
+                    )
+                )
+    return verdicts, unres
+
+
+def verify_trace_manifest(manifest_path: pathlib.Path, project_root: pathlib.Path) -> tuple[list[TraceVerdict], dict[str, str]]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    items = manifest.get("numbers", [])
+    verdicts: list[TraceVerdict] = []
+    macros: dict[str, str] = {}
+
+    for entry in items:
+        iid = entry["id"]
+        rel_tex = entry["path"]
+        disp = str(entry["displayed"]).strip()
+        clean_disp = disp.replace("\\%", "").rstrip("%").strip()
+        try:
+            target_dec = decimal.Decimal(clean_disp)
+        except decimal.InvalidOperation:
+            verdicts.append(TraceVerdict(iid, "UNBOUND", rel_tex, disp, f"Invalid numeric literal {disp!r}."))
+            continue
+        src_rel = entry["source"]
+        selector: dict[str, str] = {str(k): str(v) for k, v in (entry.get("select") or {}).items()}
+        col = entry["column"]
+        decimals = int(entry.get("decimals", len(clean_disp.split(".")[1]) if "." in clean_disp else 0))
+        transform = entry.get("transform", "identity")
+        macro_name = entry.get("macro")
+
+        tex_fp = (project_root / rel_tex).resolve()
+        src_fp = (project_root / src_rel).resolve()
+        if not tex_fp.is_file():
+            verdicts.append(TraceVerdict(iid, "UNBOUND", rel_tex, disp, f"Manuscript file missing: {rel_tex}"))
+            continue
+        active_tex = _strip_active_tex_comments(tex_fp.read_text(encoding="utf-8", errors="ignore"))
+        if not _manuscript_has_exact_signed_token(active_tex, disp):
+            verdicts.append(TraceVerdict(iid, "UNBOUND", rel_tex, disp, f"Signed token {disp!r} not found in active text of {rel_tex}."))
+            continue
+        if not src_fp.is_file():
+            verdicts.append(TraceVerdict(iid, "SOURCE_MISSING", rel_tex, disp, f"Result source missing: {src_rel}"))
+            continue
+
+        cells = load_result_cells([src_fp])
+        matched_cells = [
+            c
+            for c in cells
+            if c.column == col and all(c.row_dict.get(sk) == sv for sk, sv in selector.items())
+        ]
+        if not matched_cells:
+            verdicts.append(TraceVerdict(iid, "SOURCE_MISSING", rel_tex, disp, f"Selector {selector} col={col!r} matched 0 cells in {src_rel}."))
+            continue
+        if len(matched_cells) > 1:
+            verdicts.append(TraceVerdict(iid, "AMBIGUOUS", rel_tex, disp, f"Selector {selector} col={col!r} matched {len(matched_cells)} cells."))
+            continue
+
+        cell = matched_cells[0]
+        val = cell.dec
+        if transform == "percent":
+            val = val * decimal.Decimal(100)
+        elif transform == "complement":
+            val = decimal.Decimal(1) - val
+        elif transform != "identity":
+            verdicts.append(TraceVerdict(iid, "CONTRADICTED", rel_tex, disp, f"Unsupported transform {transform!r}."))
+            continue
+
+        exact, round_ok = _quantize_matches(val, target_dec, decimals)
+        tex_safe_disp = re.sub(r"(?<!\\)%", r"\\%", disp)
+        if exact:
+            verdicts.append(TraceVerdict(iid, "VERIFIED", rel_tex, disp, f"Exact match with {src_rel}:{col}={cell.raw}."))
+            if macro_name:
+                macros[macro_name] = tex_safe_disp
+        elif round_ok:
+            verdicts.append(
+                TraceVerdict(
+                    iid,
+                    "ROUNDING_CONSISTENT",
+                    rel_tex,
+                    disp,
+                    f"Consistent at {decimals} decimals with {src_rel}:{col}={cell.raw}.",
+                )
+            )
+            if macro_name:
+                macros[macro_name] = tex_safe_disp
+        else:
+            verdicts.append(
+                TraceVerdict(
+                    iid,
+                    "CONTRADICTED",
+                    rel_tex,
+                    disp,
+                    f"Manuscript displays {disp!r}, but {src_rel}:{col} under {selector} is {cell.raw} (transformed={val}).",
+                )
+            )
+    return verdicts, macros
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Decimal-exact manuscript numerical provenance tracer.")
+    parser.add_argument("manuscript", help="Main .tex/.md manuscript path")
+    parser.add_argument("--results", nargs="*", help="Result CSV/JSON files or directories for discovery scan")
+    parser.add_argument("--manifest", help="Explicit trace.json selector manifest for certified verification")
+    parser.add_argument("--project-root", default=".", help="Project root for resolving manifest paths (default: .)")
+    parser.add_argument("--follow-inputs", action="store_true", help="Follow \\input and \\include in discovery mode")
+    parser.add_argument("--exclude", nargs="*", default=[], help="Skip result files containing these substrings")
+    parser.add_argument("--emit-macros", help="Write verified LaTeX \\newcommand macros to this .tex file")
+    parser.add_argument("--strict", action="store_true", help="Exit 1 on UNMATCHED, CONTRADICTED, AMBIGUOUS, UNBOUND, or SOURCE_MISSING")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output")
+    args = parser.parse_args(argv)
+
+    macros: dict[str, str] = {}
+    unres: list[str] = []
+    if args.manifest:
+        verdicts, macros = verify_trace_manifest(pathlib.Path(args.manifest), pathlib.Path(args.project_root))
+    elif args.results:
+        verdicts, unres = run_discovery_scan(
+            pathlib.Path(args.manuscript),
+            [pathlib.Path(p) for p in args.results],
+            follow_inputs=args.follow_inputs,
+            exclude=args.exclude,
+        )
+    else:
+        print("Error: specify either --manifest <trace.json> or --results <dir/files>.", file=sys.stderr)
+        return 2
+
+    if args.emit_macros and macros:
+        mp = pathlib.Path(args.emit_macros)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        lines = ["% Auto-generated verified result macros (paper-rigor number_trace.py)"]
+        for m_name, m_val in sorted(macros.items()):
+            cmd = m_name if m_name.startswith("\\") else f"\\{m_name}"
+            lines.append(f"\\newcommand{{{cmd}}}{{{m_val}}}")
+        mp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    if args.json:
+        print(json.dumps({"schema_version": "1.0", "verdicts": [asdict(v) for v in verdicts]}, indent=2, ensure_ascii=False))
+    else:
+        for v in verdicts:
+            print(f"[{v.status:<19s}] {v.item_id} {v.path} ({v.displayed}) — {v.detail}")
+
+    bad_states = {"UNMATCHED", "CONTRADICTED", "AMBIGUOUS", "UNBOUND", "SOURCE_MISSING"}
+    if args.strict:
+        if unres:
+            print(f"Error: unresolved TeX inputs prevented full coverage: {unres}", file=sys.stderr)
+            return 3
+        if any(v.status in bad_states for v in verdicts):
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
