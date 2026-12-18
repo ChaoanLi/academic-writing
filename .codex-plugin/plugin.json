@@ -1,6 +1,6 @@
 {
   "name": "academic-writing",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Four-skill suite for mathematical, statistical, UQ, and ML manuscripts: academic-writing, paper-workbench, paper-rigor, and code-release.",
   "author": {
     "name": "Chaoan Li"

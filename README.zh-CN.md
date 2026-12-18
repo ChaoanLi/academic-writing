@@ -5,7 +5,7 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.0.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.0.1-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_大独立模块-1f5c4b?style=flat-square)](#四大核心-skill-模块)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_零第三方依赖-334155?style=flat-square)
