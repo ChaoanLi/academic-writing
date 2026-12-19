@@ -10,7 +10,7 @@
       "allow_paragraph_headings": false,
       "intro_max_runin_headings": 0,
       "intro_max_questions": 2,
-      "abstract_max_complex_math": 2,
+      "abstract_max_complex_math": 4,
       "allow_bold_list_leads": false,
       "allow_raster_figures": false,
       "contraction_severity": "REVIEW",

@@ -5,6 +5,7 @@ import math
 import re
 from dataclasses import asdict, dataclass
 
+from .craft_layers import analyze_layered_craft
 from .lexer import CITE_TOK, CODE_TOK, DISPLAY_TOK, FOOT_TOK, INLINE_TOK, XREF_TOK, HeadingSpan, LexedDocument
 from .profiles import load_standard_terms
 from .tex_fingerprint import compare_candidate_to_peer_fingerprint, extract_tex_structural_features
@@ -677,13 +678,15 @@ def analyze_documents(
             p_inf = peer_feats.get(fid)
             if not p_inf or int(p_inf.get("k_observed", 0)) < 4:
                 return False
-            return p_inf.get("norm") == "author_choice" or float(tf[fid]) <= float(p_inf.get("max", 0))
+            return p_inf.get("norm") == "author_choice" or (
+                bool(p_inf.get("loo_calibrated")) and float(tf[fid]) <= float(p_inf.get("max", 0))
+            )
 
         abs_max_cm = int(profile.get("abstract_max_complex_math", 2))
-        if (
-            (int(tf["f02_abs_complex_math"]) > abs_max_cm or int(tf["f03_abs_display_math"]) >= 1 or int(tf["f01_abs_inline_math"]) >= 4)
-            and not _peer_allows_as_author_choice("f01_abs_inline_math")
-        ):
+        abs_cm_exceeded = int(tf["f02_abs_complex_math"]) > abs_max_cm and not _peer_allows_as_author_choice("f02_abs_complex_math")
+        abs_disp_exceeded = int(tf["f03_abs_display_math"]) >= 1 and not _peer_allows_as_author_choice("f03_abs_display_math")
+        abs_in_exceeded = profile_name == "ml-conference" and int(tf["f01_abs_inline_math"]) >= 4 and not _peer_allows_as_author_choice("f01_abs_inline_math")
+        if abs_cm_exceeded or abs_disp_exceeded or abs_in_exceeded:
             findings.append(
                 Finding(
                     "AW701",
@@ -693,7 +696,7 @@ def analyze_documents(
                     1,
                     1,
                     f"abstract math={int(tf['f01_abs_inline_math'])} (symbolic={int(tf['f02_abs_complex_math'])})",
-                    "Abstract contains multiple symbolic/asymptotic LaTeX formulas; spell rates out in plain English + numbers for cold readers and OpenReview plain-text safety.",
+                    "Abstract contains heavy symbolic/asymptotic LaTeX formulas; spell rates out in plain English + numbers for cold readers and OpenReview plain-text safety.",
                 )
             )
 
@@ -701,10 +704,8 @@ def analyze_documents(
         intro_runins = int(tf["f05_intro_paragraph_headings"]) + int(tf["f06_intro_pseudo_bold_headings"])
         anaph_run = int(tf["f08_intro_anaphoric_heading_run"])
         line1_h = int(tf["f07_intro_line1_heading"])
-        if (
-            (intro_runins > intro_max_h or anaph_run >= 2 or (line1_h == 1 and intro_runins >= 2))
-            and not _peer_allows_as_author_choice("f05_intro_paragraph_headings")
-        ):
+        peer_allows_intro_h = _peer_allows_as_author_choice("f05_intro_paragraph_headings") and _peer_allows_as_author_choice("f06_intro_pseudo_bold_headings")
+        if (intro_runins > intro_max_h or anaph_run >= 2 or (line1_h == 1 and intro_runins >= 2)) and not peer_allows_intro_h:
             findings.append(
                 Finding(
                     "AW702",
@@ -721,7 +722,8 @@ def analyze_documents(
         intro_max_q = int(profile.get("intro_max_questions", 2))
         intro_qs = int(tf["f09_intro_question_marks"])
         intro_ql = int(tf["f10_intro_explicit_q_labels"])
-        if (intro_qs > intro_max_q or (intro_ql >= 2 and intro_qs >= 2)) and not _peer_allows_as_author_choice("f09_intro_question_marks"):
+        peer_allows_intro_q = _peer_allows_as_author_choice("f09_intro_question_marks") and _peer_allows_as_author_choice("f10_intro_explicit_q_labels")
+        if (intro_qs > intro_max_q or (intro_ql >= 2 and intro_qs >= 2)) and not peer_allows_intro_q:
             findings.append(
                 Finding(
                     "AW703",
@@ -737,7 +739,9 @@ def analyze_documents(
 
         mid_b = int(tf["f13_body_mid_sentence_bold"])
         boxes = int(tf["f14_body_takeaway_labels"]) + int(tf["f15_body_callout_boxes"])
-        if (mid_b >= 3 or boxes >= 3) and not _peer_allows_as_author_choice("f13_body_mid_sentence_bold"):
+        mid_b_bad = mid_b >= 3 and not _peer_allows_as_author_choice("f13_body_mid_sentence_bold")
+        boxes_bad = boxes >= 3 and not (_peer_allows_as_author_choice("f14_body_takeaway_labels") and _peer_allows_as_author_choice("f15_body_callout_boxes"))
+        if mid_b_bad or boxes_bad:
             findings.append(
                 Finding(
                     "AW704",
@@ -782,6 +786,23 @@ def analyze_documents(
                         direc["directive_en"],
                     )
                 )
+
+    # L1-L5 Deep Paper-Craft Diagnostics (AW801-AW814: Spine, Restatement, Notation, Generous Attribution, Captions, Layout Preflight)
+    if docs and docs[0].is_tex and profile_name != "snippet":
+        combined_for_craft = "\n".join(d.raw for d in docs)
+        for cf in analyze_layered_craft(combined_for_craft, docs[0].path, profile_name):
+            findings.append(
+                Finding(
+                    cf["rule_id"],
+                    cf["severity"],
+                    "OWN",
+                    docs[0].path,
+                    int(cf["line"]),
+                    1,
+                    cf["match"],
+                    cf["message"],
+                )
+            )
 
     scount = len(all_sent_lens)
     avg_slen = (sum(all_sent_lens) / scount) if scount > 0 else None

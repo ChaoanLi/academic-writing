@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
+from .craft_layers import extract_theorem_scoped_bindings
 from .lexer import LexedDocument
 
 
@@ -129,6 +130,17 @@ def compare_documents(
         d_obj = _diff_counter(label, b_cnt, a_cnt, advisory=False)
         res.diffs.append(d_obj)
         diff_map[label] = d_obj
+
+    # Per-theorem scoped quantifier/relation/constant parity (catches swapping 'for all' and 'for some' between two theorems!)
+    if before_docs[0].is_tex and after_docs[0].is_tex and not deltas.get("allow_theorem_rebind"):
+        b_tscope = _apply_declared_delta(
+            extract_theorem_scoped_bindings([d.raw for d in before_docs]),
+            deltas.get("theorem_scoped_bindings"),
+        )
+        a_tscope = extract_theorem_scoped_bindings([d.raw for d in after_docs])
+        t_diff = _diff_counter("theorem_scoped_bindings", b_tscope, a_tscope, advisory=False)
+        res.diffs.append(t_diff)
+        diff_map["theorem_scoped_bindings"] = t_diff
 
     # Positional order checks when multiset parity holds (detects row reversals and method-score swaps!)
     if not diff_map["math_expressions"].changed and not deltas.get("allow_math_reorder"):

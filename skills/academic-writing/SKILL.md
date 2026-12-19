@@ -114,8 +114,10 @@ Load companion references on demand:
    - `[Proof / Math Structure]`: unmapped multi-page proofs, overloaded theorem statements, or unverified ad-hoc assumptions.
    - `[Empirical Evidence]`: claims broader than the reported simulations or missing variance-matched stress/sensitivity checks (note: narrowing the prose claim is often better than adding an experiment; propose `0` to `3` minimal checks only when genuinely warranted).
 3. **Revise within lock**: Apply minimal, line-preserving edits that respect Decision Priority 1 and 2.
-4. **Verify parity**: When a pre-edit snapshot exists, run `--compare` to verify that citations, labels, cross-references, mathematical expressions, numeric literals, theorem environments, and protected ranges were preserved:
+4. **Verify parity & enforce the `L0`–`L5` monotonic ratchet**: When a pre-edit snapshot exists or multi-pass revisions run across layers (`L0` Contract $\rightarrow$ `L1` Evidence/Per-Theorem Quantifiers $\rightarrow$ `L2` C-C-C Spine $\rightarrow$ `L3` Math Hygiene $\rightarrow$ `L4` Prose/Figures/Citations $\rightarrow$ `L5` Legal Squeeze & Preflight; see `docs/LAYERED_WRITING_CONSTRAINTS.md`), run `--compare` or `--ratchet-verify` so lower-layer invariants and two-sided `[Floor, Ceiling]` envelopes never regress:
    ```bash
    python "<skill-dir>/scripts/audit_manuscript.py" --compare "<before.tex>" "<after.tex>" --profile stats-journal
+   python "<skill-dir>/scripts/audit_manuscript.py" "<manuscript.tex>" --follow-inputs --ratchet-init .aw_ratchet.json --peer-tex-dir reviews/peers/tex_src
+   python "<skill-dir>/scripts/audit_manuscript.py" "<manuscript.tex>" --follow-inputs --ratchet-verify .aw_ratchet.json --layer L4 --ratchet-advance
    ```
    Review any reported inventory diffs against the user's authorized changes before finishing.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - 2026-12-19
+
+- **Six-Layer (`L0`–`L5`) Monotonic Ratchet, Two-Sided Envelopes & Generated Constraint Book (`aw_lint/ratchet.py`, `constraints/layered_constraints.json`, [`docs/LAYERED_WRITING_CONSTRAINTS.md`](docs/LAYERED_WRITING_CONSTRAINTS.md))**:
+  - Added hash-chained `--ratchet-init` / `--ratchet-verify --layer L0..L5` non-regression verifier modeled after LLVM `PreservedAnalyses` pass invalidation and `betterer` componentwise defect ratchets, preventing multi-pass edits from breaking lower-layer theorem quantifiers, citations, numbers, or two-sided peer scaffolding envelopes, with `A -> B -> A` oscillation detection and PI-signed `reopen` tickets.
+  - Added `tools/generate_constraint_docs.py` (`--check` enforced in CI) compiling `docs/LAYERED_WRITING_CONSTRAINTS.md` deterministically from `constraints/layered_constraints.json`.
+- **Deep Paper-Craft & False-Pass Closure (`aw_lint/craft_layers.py`, `AW801`–`AW814`)**:
+  - Closed per-theorem quantifier-swap loophole in `aw_lint/evidence.py` (`theorem_scoped_bindings`: swapping `"for all"` and `"for some"` between two theorems now triggers an immediate `--compare` integrity diff).
+  - Added `AW801`–`AW803` (`L2` Spine: unanchored Contribution bullets, `we prove` without theorem/proof environments, and defensive disclaimer diffusion across $\ge 3$ sections), `AW804` (`L1` Main-vs-Appendix theorem restatement drift recommending `thmtools` `restatable`), `AW805`–`AW807` (`L3` unused `\label` assumptions, opening zombie notation, and `"under the above conditions"` theorem opacity), `AW808`–`AW810` (`L4` antagonistic citation verbs near `\cite` exempting `Naive Bayes`, Doumont label-only `"Overview of our framework."` captions, and `\pm` without SD/SE/CI disclosure), and `AW812`–`AW814` (`L5` negative `\vspace`/`\baselinestretch`/`geometry` desk-reject hacks, unresolved `??` & URL shorteners, and non-anonymous double-blind repo URLs).
+  - Hardened `tex_fingerprint.py` with flattened SHA-256 peer deduplication, honest $K<4$ `descriptive_uncalibrated` status, two-sided `[floor, ceiling]` export, and per-feature LOO checks.
+
 ## 1.1.0 - 2026-12-19
 
 - **Empirical Peer `.tex` Source Fingerprinting & Anti-Over-Steering Engine (`aw_lint/tex_fingerprint.py`, `AW701`–`AW710`)**:

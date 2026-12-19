@@ -1127,6 +1127,7 @@ def build_peer_tex_fingerprint(
     """Extract the 23-feature section-scoped fingerprint across K peer `.tex` sources + run LOO self-calibration."""
     peer_records: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
+    seen_sha256: set[str] = set()
 
     for idx, src in enumerate(peer_sources):
         doc_id = src.stem if src.is_file() else src.name
@@ -1137,6 +1138,12 @@ def build_peer_tex_fingerprint(
         if int(rec["exposures"].get("main_words", 0)) < 350:
             skipped.append({"source": str(src.name), "reason": "Too few main-body words (<350); likely stub or wrapper"})
             continue
+        f_sha = str(rec.get("flattened_sha256") or "")
+        if f_sha and f_sha in seen_sha256:
+            skipped.append({"source": str(src.name), "reason": "Duplicate manuscript content (identical flattened SHA-256)"})
+            continue
+        if f_sha:
+            seen_sha256.add(f_sha)
         peer_records.append(rec)
 
     k_eff = len(peer_records)
@@ -1167,9 +1174,10 @@ def build_peer_tex_fingerprint(
         p_min = float(min(vals))
         p_max = float(max(vals))
 
-        # Leave-One-Out (LOO) self-calibration across real peers!
+        # Leave-One-Out (LOO) self-calibration across real peers (requires >=4 distinct peers)!
         loo_flags = 0
-        if len(vals) >= 4:
+        loo_tested = len(vals) >= 4
+        if loo_tested:
             for i in range(len(vals)):
                 others_v = vals[:i] + vals[i + 1 :]
                 others_w = exps[:i] + exps[i + 1 :]
@@ -1177,12 +1185,19 @@ def build_peer_tex_fingerprint(
                 if fl:
                     loo_flags += 1
 
-        if loo_flags > 1:
+        if not loo_tested:
+            norm = "descriptive_uncalibrated"
+        elif loo_flags > 1:
             norm = "author_choice"
         elif n_zero >= math.ceil(0.8 * len(vals)) and p_max <= 1.0:
             norm = "absent_or_rare"
         else:
             norm = "bounded_range"
+
+        spread = p_max - p_min
+        env_margin = max(spec.min_delta, 0.5 * spread)
+        env_floor = 0.0 if spec.kind in {"count", "binary"} else round(max(0.0, p_min - env_margin), 4)
+        env_ceiling = round(p_max + env_margin, 4)
 
         feature_summaries[fid] = {
             "feature_id": fid,
@@ -1199,8 +1214,10 @@ def build_peer_tex_fingerprint(
             "min": round(p_min, 4),
             "median": round(med, 4),
             "max": round(p_max, 4),
+            "envelope": {"floor": env_floor, "ceiling": env_ceiling},
+            "loo_tested": loo_tested,
             "loo_false_alarms": loo_flags,
-            "loo_calibrated": loo_flags <= 1,
+            "loo_calibrated": loo_tested and (loo_flags <= 1),
             "norm": norm,
         }
 

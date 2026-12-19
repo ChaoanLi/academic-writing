@@ -27,6 +27,7 @@ from aw_lint import __version__
 from aw_lint.evidence import EvidenceComparison, compare_documents
 from aw_lint.lexer import lex_file
 from aw_lint.profiles import get_profile, load_profiles
+from aw_lint.ratchet import ORDERED_LAYERS, init_ratchet_lock, verify_and_advance_ratchet
 from aw_lint.rules import analyze_documents
 from aw_lint.tex_fingerprint import build_peer_tex_fingerprint, compare_candidate_to_peer_fingerprint
 
@@ -182,6 +183,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--peer-fingerprint", help="Optional precomputed peer_tex_fingerprint.json baseline")
     parser.add_argument("--save-peer-fingerprint", help="Optional path to save computed peer_tex_fingerprint.json")
     parser.add_argument("--venue", default="target venue", help="Target venue label for peer .tex calibration directives (e.g. ICML, JASA)")
+    parser.add_argument("--ratchet-init", help="Initialize L0-L5 monotonic ratchet checkpoint JSON at this path")
+    parser.add_argument("--ratchet-verify", help="Verify non-regression against existing ratchet checkpoint JSON")
+    parser.add_argument("--ratchet-advance", action="store_true", help="Advance ratchet lock checkpoint if verification passes")
+    parser.add_argument("--layer", choices=list(ORDERED_LAYERS), default="L4", help="Active editing layer for --ratchet-verify (L0..L5)")
+    parser.add_argument("--reopen-tickets", help="Optional JSON file of PI-signed reopen tickets for lower-layer edits")
     parser.add_argument("--own-only", action="store_true", help="Hide findings inside protected (% aw:protect) ranges")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero on integrity diffs or newly introduced ERROR/WARNING findings")
     parser.add_argument("--fail-on-existing-warnings", action="store_true", help="In --compare --strict, also fail on pre-existing warnings")
@@ -298,6 +304,35 @@ def main(argv: list[str] | None = None) -> int:
                 if comp.has_integrity_changes or warn_fail:
                     return EXIT_FINDINGS
             return EXIT_OK
+
+        if args.ratchet_init or args.ratchet_verify:
+            raw_p = args.files[0]
+            if not _check_spec_exists(raw_p):
+                print(f"Error: file not found: {raw_p}", file=sys.stderr)
+                return EXIT_IO_OR_PARSE
+            docs, unres = lex_file(raw_p, encoding=args.encoding, follow_inputs=args.follow_inputs)
+            if args.ratchet_init:
+                r_out = init_ratchet_lock(docs, profile_name, profile, pathlib.Path(args.ratchet_init), unres, peer_fp)
+                print(json.dumps(r_out, indent=2, ensure_ascii=False))
+                return EXIT_OK
+            tickets = (
+                json.loads(pathlib.Path(args.reopen_tickets).read_text(encoding="utf-8"))
+                if args.reopen_tickets
+                else None
+            )
+            r_ver = verify_and_advance_ratchet(
+                docs,
+                profile_name,
+                profile,
+                pathlib.Path(args.ratchet_verify),
+                target_layer=args.layer,
+                unresolved_inputs=unres,
+                peer_fingerprint=peer_fp,
+                reopen_tickets=tickets,
+                advance=args.ratchet_advance,
+            )
+            print(json.dumps(r_ver, indent=2, ensure_ascii=False))
+            return EXIT_OK if r_ver["passed"] else EXIT_FINDINGS
 
         reports = []
         any_unres = False

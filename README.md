@@ -5,12 +5,12 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.1.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.2.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_standalone_modules-1f5c4b?style=flat-square)](#four-skills-in-one-suite)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_stdlib_only-334155?style=flat-square)
 
-**English** · **[简体中文](README.zh-CN.md)** · **[Interactive Workbench Demo](docs/demo/review.html)** · **[Migration Guide](MIGRATION.md)**
+**English** · **[简体中文](README.zh-CN.md)** · **[6-Layer Ratchet & Constraint Book](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[Interactive Workbench Demo](docs/demo/review.html)** · **[Migration Guide](MIGRATION.md)**
 
 </div>
 
@@ -98,7 +98,8 @@ Full walkthroughs are in [`examples/before-after-walkthrough.md`](examples/befor
 | Dialect-aware `\citep`/`\parencite` subject grammar & citation spacing (`AW210`), symbol-start sentences (`AW401`), prose quantifiers (`AW402`) | Deciding reasoned dispositions (`Agree`, `Scope`, or `Decline with Evidence`) on referee requests |
 | Vertical table rules (`AW601`), journal raster figures (`AW602`), telegraphic captions (`AW603`), unreferenced or bare-float sections (`AW604`–`605`) | Approving any intentional numeric, formula, or scope delta in `decisions.json` |
 | **Section-aware anti-over-steering & peer `.tex` calibration (`AW701`–`AW710`)**: Abstract symbolic/asymptotic math overload, Intro `Why...` subheading / bold-label fragmentation, `(Q1)/(Q2)` rhetorical question spam, mid-sentence `\textbf{...}` highlighting, promotional theorem titles, and small-$K$ matched-peer `.tex` cohort outlier overrides (`--peer-tex-dir`) + anti-displacement scaffolding mass | Deciding when a genuine reader need justifies keeping an unusual structural choice |
-| Contextual `--compare` parity (citations, labels, math tokens & display order, `%` units, macro bodies, `tabular` row bindings, logical qualifiers, protected text) | Confirming JASA ACS / NeurIPS reproducibility checklists (`CR101`–`CR204`) and double-blind `.zip` release |
+| **Six-layer (`L0`–`L5`) craft & monotonic ratchet (`AW801`–`AW814`, [`docs/LAYERED_WRITING_CONSTRAINTS.md`](docs/LAYERED_WRITING_CONSTRAINTS.md))**: Main-vs-Appendix theorem restatement drift (`AW804` $\rightarrow$ `thmtools` `restatable`), unanchored Contribution bullets (`AW801`), `we prove` without proofs (`AW802`), defensive disclaimer diffusion (`AW803`), unused assumptions & zombie notation (`AW805`–`AW807`), antagonistic Reviewer-2 citations (`AW808`), label-only captions & unlabeled `\pm` (`AW809`–`AW810`), negative `\vspace`/`\baselinestretch` hacks & double-blind URL leaks (`AW812`–`AW814`) | Issuing a signed `--reopen-tickets` decision when intentionally modifying a lower-layer claim or notation |
+| Contextual `--compare` & `--ratchet-verify` parity (per-theorem scoped quantifiers, citations, labels, math tokens & display order, `%` units, macro bodies, `tabular` row bindings, protected text, `A -> B -> A` oscillation guard) | Confirming JASA ACS / NeurIPS reproducibility checklists (`CR101`–`CR204`) and double-blind `.zip` release |
 
 ---
 
@@ -141,8 +142,10 @@ Copy any or all folders under [`skills/`](skills/) (`academic-writing`, `paper-w
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile stats-journal --follow-inputs
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
 
-# 2. Compare working tree against Git HEAD (supports git:<rev>:<path> natively!)
+# 2. Compare working tree against Git HEAD, or lock lower layers across L0..L5 editing passes
 python skills/academic-writing/scripts/audit_manuscript.py --compare git:HEAD:main.tex main.tex --follow-inputs --strict
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-init .aw_ratchet.json --peer-tex-dir reviews/peers/tex_src
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-verify .aw_ratchet.json --layer L4 --ratchet-advance
 
 # 3. Build & validate an interactive HTML review / R&R workbench, then apply exported decisions
 python skills/paper-workbench/scripts/build_review_html.py reviews/review.json --project-root . --out reviews/review.html

@@ -5,12 +5,12 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.1.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.2.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_大独立模块-1f5c4b?style=flat-square)](#四大核心-skill-模块)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_零第三方依赖-334155?style=flat-square)
 
-**[English](README.md)** · **简体中文** · **[交互式审阅台示例](docs/demo/review.html)** · **[旧库合并迁移说明](MIGRATION.md)**
+**[English](README.md)** · **简体中文** · **[L0–L5 六层单调棘轮与双边约束手册](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[交互式审阅台示例](docs/demo/review.html)** · **[旧库合并迁移说明](MIGRATION.md)**
 
 </div>
 
@@ -107,8 +107,10 @@ review.json (aw.review/1) ──► build_review_html.py ──► review.html�
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile stats-journal --follow-inputs
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
 
-# 2. 工作区相对于 Git HEAD 的证据一致性门控（原生支持 git:<rev>:<path> 语法，校验公式/顺序/宏体/百分号/表格行绑定/逻辑量词）
+# 2. 工作区相对于 Git HEAD 的证据一致性门控 + L0..L5 六层单调棘轮防回退校验（精确到单一定理作用域量词、防后轮改坏前轮）
 python skills/academic-writing/scripts/audit_manuscript.py --compare git:HEAD:main.tex main.tex --follow-inputs --strict
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-init .aw_ratchet.json --peer-tex-dir reviews/peers/tex_src
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-verify .aw_ratchet.json --layer L4 --ratchet-advance
 
 # 3. 编译并校验交互式 HTML 审阅台，随后确定性应用审批导出的 decisions.json
 python skills/paper-workbench/scripts/build_review_html.py reviews/review.json --project-root . --out reviews/review.html

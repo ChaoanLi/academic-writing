@@ -54,6 +54,7 @@ def test_markdown_relative_links_exist_across_repo():
         REPO_ROOT / "README.zh-CN.md",
         REPO_ROOT / "MIGRATION.md",
         REPO_ROOT / "CHANGELOG.md",
+        REPO_ROOT / "docs" / "LAYERED_WRITING_CONSTRAINTS.md",
         REPO_ROOT / "benchmarks" / "README.md",
         REPO_ROOT / "examples" / "before-after-walkthrough.md",
     ]
@@ -88,13 +89,19 @@ def test_version_parity_across_manifests_and_vendor_sync():
     cff = (REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8")
     assert f'version: "{ver}"' in cff
 
-    # Verify vendored copies are byte-identical
+    # Verify vendored copies and generated L0-L5 constraint docs are byte-identical
     res = subprocess.run(
         [sys.executable, str(REPO_ROOT / "tools" / "sync_vendor.py"), "--check"],
         capture_output=True,
         text=True,
     )
     assert res.returncode == 0, res.stderr
+    res_doc = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "tools" / "generate_constraint_docs.py"), "--check"],
+        capture_output=True,
+        text=True,
+    )
+    assert res_doc.returncode == 0, res_doc.stderr
 
 
 def test_standalone_skill_copy_executes_without_parent_repo(tmp_path: pathlib.Path):
