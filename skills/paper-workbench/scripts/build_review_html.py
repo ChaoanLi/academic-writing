@@ -187,10 +187,12 @@ def enrich_review_for_ui(review_obj: dict, project_root: pathlib.Path | None = N
         "review_id": review_obj["review_id"],
         "review_sha256": review_sha,
         "project_id": review_obj.get("project_id", ""),
+        "archive_id": review_obj.get("archive_id", ""),
         "title": review_obj.get("title", f"Manuscript Review Workbench — {review_obj['review_id']}"),
         "created_at": review_obj.get("created_at", ""),
         "mode": review_obj.get("mode", "draft_review"),
         "macros": merged_macros,
+        "crosswalk": review_obj.get("crosswalk") or {},
         "sources": review_obj.get("sources", []),
         "comments": review_obj.get("comments", []),
         "proposals": ui_proposals,
@@ -704,6 +706,12 @@ aside.sidebar {
       titleRow.appendChild(el("span", "badge", CAT_LABELS[prop.category] || prop.category));
       if (prop.kind === "triage") {
         titleRow.appendChild(el("span", "badge sev-minor", "Diagnostic Triage"));
+      } else if (prop.kind === "packaging_alternatives") {
+        titleRow.appendChild(el("span", "badge sev-major", "Packaging / Title-Abstract Options"));
+      } else if (prop.kind === "structural_overhaul") {
+        titleRow.appendChild(el("span", "badge sev-major", "Reverse-Outline Structural Surgery"));
+      } else if (prop.kind === "experiment_redo") {
+        titleRow.appendChild(el("span", "badge sev-blocker", "High-ROI Experiment Redo"));
       }
       (prop.addresses || []).forEach(function(cid) {
         titleRow.appendChild(el("span", "prop-id", cid));
@@ -752,6 +760,51 @@ aside.sidebar {
         grid.appendChild(rightPane);
         card.appendChild(grid);
       });
+
+      if (Array.isArray(prop.alternatives) && prop.alternatives.length > 0) {
+        const altWrap = el("div", "rat-box");
+        altWrap.style.marginBottom = "10px";
+        altWrap.appendChild(el("div", "rat-lbl", "Select Packaging / Framing Option"));
+        prop.alternatives.forEach(function(alt) {
+          const row = el("div", "");
+          row.style.marginTop = "6px";
+          const chooseBtn = el("button", dec.selected_alternative === alt.id ? "active-accept" : "", "[" + alt.id + "] " + alt.label);
+          chooseBtn.type = "button";
+          chooseBtn.style.marginRight = "8px";
+          chooseBtn.addEventListener("click", function() {
+            const cur = getDecision(prop.id);
+            state.decisions[prop.id] = {
+              verdict: "accept",
+              selected_alternative: alt.id,
+              note: cur.note || ("Selected alternative " + alt.id),
+              custom_replacement: normCustom(cur.custom_replacement),
+              proposal_revision: prop.revision || 1
+            };
+            persist();
+            renderAll();
+          });
+          row.appendChild(chooseBtn);
+          row.appendChild(el("span", "", (alt.angle ? "(" + alt.angle + ") " : "") + alt.replacement));
+          altWrap.appendChild(row);
+        });
+        card.appendChild(altWrap);
+      }
+
+      if (prop.structural_plan) {
+        const stBox = el("div", "rat-box");
+        stBox.style.marginBottom = "10px";
+        stBox.appendChild(el("div", "rat-lbl", "Reverse-Outline Structural Operation"));
+        stBox.appendChild(el("div", "", JSON.stringify(prop.structural_plan)));
+        card.appendChild(stBox);
+      }
+
+      if (prop.experiment_plan) {
+        const exBox = el("div", "rat-box");
+        exBox.style.marginBottom = "10px";
+        exBox.appendChild(el("div", "rat-lbl", "Experiment Redo / Upgrade Plan"));
+        exBox.appendChild(el("div", "", JSON.stringify(prop.experiment_plan)));
+        card.appendChild(exBox);
+      }
 
       const ratGrid = el("div", "rationale-grid");
       const whyBox = el("div", "rat-box");
@@ -857,6 +910,7 @@ aside.sidebar {
           proposal_id: p.id,
           proposal_revision: p.revision || 1,
           verdict: d.verdict,
+          selected_alternative: d.selected_alternative || null,
           custom_replacement: normCustom(d.custom_replacement),
           note: d.note || ""
         };

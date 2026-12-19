@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 - 2026-12-19
+
+- **Two-Phase Overhaul vs. Polish Modes, Reverse-Outline & Structural Crosswalk (`aw_lint/overhaul.py`, [`docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md`](docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md))**:
+  - Added `--overhaul-diagnose` to `audit_manuscript.py` for pre-submission tear-downs and post-rejection relaunches—diagnosing `PACKAGING_WEAK_TITLE`, `PACKAGING_SLOP_LEXICON`, `PACKAGING_NO_QUANT_ANCHOR`, `BURIED_PUNCHLINE` (Gopen & Swan 1990), `BLOATED_PRELIMINARIES` (Belcher/Cayley Reverse Outlines), `ORPHAN_SECTION`, `DUPLICATE_EXPOSITION`, `APPENDIX_BURIAL`, and `EXPERIMENT_REDO_NEEDED` rather than defaulting to timid prose-narrowing.
+  - Added `--crosswalk <before.tex> <after.tex>` computing deterministic `Old -> New` section/theorem/figure mappings (`Theorem 1 in §3 (formerly Theorem 2 in §4)`) and verifying zero dangling `\ref`/`\Cref` targets.
+- **`aw.review/2` Workbench Multi-Option Packaging & Dry-Run Response-Letter Guard (`schemas/aw.review.v2.json`, `build_review_html.py`, `apply_decisions.py`)**:
+  - Added `packaging_alternatives`, `structural_overhaul`, and `experiment_redo` proposal cards with interactive `selected_alternative` option picking, `--crosswalk` locator injection in `response_letter.tex`, and `[DRAFT PREVIEW]` watermarking when `response_letter.tex` is compiled under `--dry-run`.
+- **Subtraction-Safe `L1` Ratchet Epochs (`aw_lint/ratchet.py`)**:
+  - Made `L1` citation and numeric-literal locks distinct-set subtraction-tolerant (cutting duplicate repetitions passes while dropping any cited key or distinct number blocks `L1`), and added `--ratchet-rebaseline` / `--ratchet-restore --archive-id <id>` epoch transitions exempt from false oscillation blocks.
+
 ## 1.2.0 - 2026-12-19
 
 - **Six-Layer (`L0`–`L5`) Monotonic Ratchet, Two-Sided Envelopes & Generated Constraint Book (`aw_lint/ratchet.py`, `constraints/layered_constraints.json`, [`docs/LAYERED_WRITING_CONSTRAINTS.md`](docs/LAYERED_WRITING_CONSTRAINTS.md))**:

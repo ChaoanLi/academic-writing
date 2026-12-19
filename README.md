@@ -5,12 +5,12 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.2.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.3.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_standalone_modules-1f5c4b?style=flat-square)](#four-skills-in-one-suite)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_stdlib_only-334155?style=flat-square)
 
-**English** · **[简体中文](README.zh-CN.md)** · **[6-Layer Ratchet & Constraint Book](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[Interactive Workbench Demo](docs/demo/review.html)** · **[Migration Guide](MIGRATION.md)**
+**English** · **[简体中文](README.zh-CN.md)** · **[Lifecycle Overhaul Playbook](docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md)** · **[6-Layer Ratchet & Constraint Book](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[Interactive Workbench Demo](docs/demo/review.html)** · **[Migration Guide](MIGRATION.md)**
 
 </div>
 
@@ -142,7 +142,11 @@ Copy any or all folders under [`skills/`](skills/) (`academic-writing`, `paper-w
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile stats-journal --follow-inputs
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
 
-# 2. Compare working tree against Git HEAD, or lock lower layers across L0..L5 editing passes
+# 2. Phase-I Zero-Sunk-Cost Overhaul Diagnosis & Structural Crosswalk (before locking Phase-II L0..L5 ratchet!)
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --overhaul-diagnose
+python skills/academic-writing/scripts/audit_manuscript.py archived_v0.tex main.tex --follow-inputs --crosswalk
+
+# 2b. Compare working tree against Git HEAD, or lock lower layers across L0..L5 editing passes
 python skills/academic-writing/scripts/audit_manuscript.py --compare git:HEAD:main.tex main.tex --follow-inputs --strict
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-init .aw_ratchet.json --peer-tex-dir reviews/peers/tex_src
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --follow-inputs --ratchet-verify .aw_ratchet.json --layer L4 --ratchet-advance

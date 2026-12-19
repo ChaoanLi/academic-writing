@@ -26,8 +26,9 @@ if str(SCRIPT_DIR) not in sys.path:
 from aw_lint import __version__
 from aw_lint.evidence import EvidenceComparison, compare_documents
 from aw_lint.lexer import lex_file
+from aw_lint.overhaul import compute_structural_crosswalk, diagnose_manuscript_overhaul
 from aw_lint.profiles import get_profile, load_profiles
-from aw_lint.ratchet import ORDERED_LAYERS, init_ratchet_lock, verify_and_advance_ratchet
+from aw_lint.ratchet import ORDERED_LAYERS, init_ratchet_lock, rebaseline_ratchet_epoch, verify_and_advance_ratchet
 from aw_lint.rules import analyze_documents
 from aw_lint.tex_fingerprint import build_peer_tex_fingerprint, compare_candidate_to_peer_fingerprint
 
@@ -185,6 +186,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--venue", default="target venue", help="Target venue label for peer .tex calibration directives (e.g. ICML, JASA)")
     parser.add_argument("--ratchet-init", help="Initialize L0-L5 monotonic ratchet checkpoint JSON at this path")
     parser.add_argument("--ratchet-verify", help="Verify non-regression against existing ratchet checkpoint JSON")
+    parser.add_argument("--ratchet-rebaseline", help="Start a new Ratchet Epoch on this lock JSON after an archive-backed overhaul")
+    parser.add_argument("--ratchet-restore", help="Record an explicit archive restore on this lock JSON without oscillation failure")
+    parser.add_argument("--archive-id", default="", help="Verified v0 archive ID required for --ratchet-rebaseline / --ratchet-restore")
+    parser.add_argument("--overhaul-diagnose", action="store_true", help="Run Phase-I Zero-Sunk-Cost Overhaul & Reverse-Outline diagnosis")
+    parser.add_argument("--crosswalk", action="store_true", help="Compute deterministic Old -> New section/theorem/figure crosswalk between two .tex specs")
     parser.add_argument("--ratchet-advance", action="store_true", help="Advance ratchet lock checkpoint if verification passes")
     parser.add_argument("--layer", choices=list(ORDERED_LAYERS), default="L4", help="Active editing layer for --ratchet-verify (L0..L5)")
     parser.add_argument("--reopen-tickets", help="Optional JSON file of PI-signed reopen tickets for lower-layer edits")
@@ -305,7 +311,27 @@ def main(argv: list[str] | None = None) -> int:
                     return EXIT_FINDINGS
             return EXIT_OK
 
-        if args.ratchet_init or args.ratchet_verify:
+        if args.crosswalk:
+            if len(args.files) != 2:
+                print("Error: --crosswalk requires two specs: <before.tex> <after.tex>.", file=sys.stderr)
+                return EXIT_USAGE
+            b_docs, _ = lex_file(args.files[0], encoding=args.encoding, follow_inputs=args.follow_inputs)
+            a_docs, _ = lex_file(args.files[1], encoding=args.encoding, follow_inputs=args.follow_inputs)
+            cw = compute_structural_crosswalk("\n".join(d.raw for d in b_docs), "\n".join(d.raw for d in a_docs))
+            print(json.dumps(cw, indent=2, ensure_ascii=False))
+            return EXIT_OK if cw["valid"] else EXIT_FINDINGS
+
+        if args.overhaul_diagnose:
+            raw_p = args.files[0]
+            if not _check_spec_exists(raw_p):
+                print(f"Error: file not found: {raw_p}", file=sys.stderr)
+                return EXIT_IO_OR_PARSE
+            docs, _ = lex_file(raw_p, encoding=args.encoding, follow_inputs=args.follow_inputs)
+            ov = diagnose_manuscript_overhaul("\n".join(d.raw for d in docs), doc_id=pathlib.Path(raw_p.split(":")[-1]).name)
+            print(json.dumps(ov, indent=2, ensure_ascii=False))
+            return EXIT_FINDINGS if (args.strict and ov["recommend_phase1_overhaul"]) else EXIT_OK
+
+        if args.ratchet_init or args.ratchet_verify or args.ratchet_rebaseline or args.ratchet_restore:
             raw_p = args.files[0]
             if not _check_spec_exists(raw_p):
                 print(f"Error: file not found: {raw_p}", file=sys.stderr)
@@ -314,6 +340,21 @@ def main(argv: list[str] | None = None) -> int:
             if args.ratchet_init:
                 r_out = init_ratchet_lock(docs, profile_name, profile, pathlib.Path(args.ratchet_init), unres, peer_fp)
                 print(json.dumps(r_out, indent=2, ensure_ascii=False))
+                return EXIT_OK
+            if args.ratchet_rebaseline or args.ratchet_restore:
+                target_lp = pathlib.Path(args.ratchet_rebaseline or args.ratchet_restore)
+                op_kind = "rebaseline_epoch" if args.ratchet_rebaseline else "restore_archive"
+                r_reb = rebaseline_ratchet_epoch(
+                    docs,
+                    profile_name,
+                    profile,
+                    target_lp,
+                    archive_id=args.archive_id,
+                    operation=op_kind,
+                    unresolved_inputs=unres,
+                    peer_fingerprint=peer_fp,
+                )
+                print(json.dumps(r_reb, indent=2, ensure_ascii=False))
                 return EXIT_OK
             tickets = (
                 json.loads(pathlib.Path(args.reopen_tickets).read_text(encoding="utf-8"))

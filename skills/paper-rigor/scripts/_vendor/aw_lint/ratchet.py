@@ -178,7 +178,9 @@ def init_ratchet_lock(
     """Initialize a fresh `.ratchet.lock.json` baseline at L0."""
     snap = _compute_manuscript_snapshot(docs, profile_name, profile, unresolved_inputs, peer_fingerprint)
     state = {
-        "schema": "aw.ratchet/1.0",
+        "schema": "aw.ratchet/1.1",
+        "epoch": 1,
+        "archive_id": "",
         "profile": profile_name,
         "highest_verified_layer": "L0",
         "head_sha256": snap["manuscript_sha256"],
@@ -194,6 +196,49 @@ def init_ratchet_lock(
     tmp_p.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp_p, lock_path)
     return {"status": "INITIALIZED", "lock_path": str(lock_path), "state": state}
+
+
+def rebaseline_ratchet_epoch(
+    docs: list[LexedDocument],
+    profile_name: str,
+    profile: dict[str, Any],
+    lock_path: Path,
+    archive_id: str,
+    operation: str = "rebaseline_epoch",
+    unresolved_inputs: list[str] | None = None,
+    peer_fingerprint: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Start a new Ratchet Epoch after an archive-backed overhaul or explicit archive restore (zero oscillation penalty)."""
+    if not archive_id.strip():
+        raise ValueError("Ratchet epoch rebaseline/restore requires a non-empty `archive_id`.")
+    prev_epoch = 0
+    parent_digest = ""
+    if lock_path.is_file():
+        prev = json.loads(lock_path.read_text(encoding="utf-8"))
+        prev_epoch = int(prev.get("epoch", 1))
+        parent_digest = str(prev.get("state_digest", ""))
+    snap = _compute_manuscript_snapshot(docs, profile_name, profile, unresolved_inputs, peer_fingerprint)
+    state = {
+        "schema": "aw.ratchet/1.1",
+        "epoch": prev_epoch + 1,
+        "parent_state_digest": parent_digest,
+        "operation": operation,
+        "archive_id": archive_id.strip(),
+        "profile": profile_name,
+        "highest_verified_layer": "L0",
+        "head_sha256": snap["manuscript_sha256"],
+        "history_hashes": [snap["manuscript_sha256"]],
+        "invariants": snap["invariants"],
+        "defect_vector": snap["defect_vector"],
+        "envelopes": snap["envelopes"],
+        "reopen_tickets": [],
+    }
+    state["state_digest"] = _sha256_str(_canonical_json(state))
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_p = lock_path.with_suffix(".tmp")
+    tmp_p.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_p, lock_path)
+    return {"status": "EPOCH_REBASELINED", "epoch": state["epoch"], "archive_id": archive_id.strip(), "state": state}
 
 
 def verify_and_advance_ratchet(
@@ -241,7 +286,14 @@ def verify_and_advance_ratchet(
         invariant_violations.append("L0.protected_slices modified")
 
     if target_idx >= 2:
-        for inv_key in ("citations", "numeric_literals", "theorem_scoped_bindings", "math_expressions"):
+        # Subtraction-safe distinct-set lock for citations & numeric_literals: cutting a duplicate repetition passes;
+        # dropping a distinct citation key or dropping/altering/fabricating a distinct number is blocked!
+        for inv_key in ("citations", "numeric_literals"):
+            if inv_key in reopened_invariants or "*" in reopened_invariants:
+                continue
+            if set((old_inv.get(inv_key) or {}).keys()) != set((new_inv.get(inv_key) or {}).keys()):
+                invariant_violations.append(f"L1.{inv_key} distinct set changed during {target_layer} pass without a signed PI reopen ticket")
+        for inv_key in ("theorem_scoped_bindings", "math_expressions"):
             if inv_key in reopened_invariants or "*" in reopened_invariants:
                 continue
             if old_inv.get(inv_key) != new_inv.get(inv_key):
@@ -278,15 +330,22 @@ def verify_and_advance_ratchet(
 
     passed = not oscillation and not invariant_violations and not defect_regressions and not envelope_regressions
 
-    # Reopening an L1 invariant invalidates L2..L5 approvals (rewinding frontier to L1)
-    effective_layer = "L1" if (reopened_invariants and target_idx >= 2) else ORDERED_LAYERS[max(prev_idx, target_idx)]
+    # Reopening an L1 invariant or modifying text at a lower layer invalidates higher-layer approvals
+    if reopened_invariants and target_idx >= 2:
+        effective_layer = "L1"
+    elif target_idx < prev_idx and snap["manuscript_sha256"] != prev.get("head_sha256"):
+        effective_layer = target_layer
+    else:
+        effective_layer = ORDERED_LAYERS[max(prev_idx, target_idx)]
 
     if passed and advance:
         new_hist = list(hist)
         if not new_hist or new_hist[-1] != snap["manuscript_sha256"]:
             new_hist.append(snap["manuscript_sha256"])
         next_state = {
-            "schema": "aw.ratchet/1.0",
+            "schema": "aw.ratchet/1.1",
+            "epoch": int(prev.get("epoch", 1)),
+            "archive_id": str(prev.get("archive_id", "")),
             "profile": profile_name,
             "highest_verified_layer": effective_layer,
             "head_sha256": snap["manuscript_sha256"],

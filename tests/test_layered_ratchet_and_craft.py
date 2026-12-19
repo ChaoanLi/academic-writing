@@ -174,3 +174,126 @@ def test_six_layer_monotonic_ratchet_blocks_cross_layer_regression_and_oscillati
     assert verify_and_advance_ratchet([lex_tex(v_clean_l5, "m.tex")], p_name, prof, lock_fp, target_layer="L5", advance=True)["passed"] is True
     r_osc = verify_and_advance_ratchet([lex_tex(v0, "m.tex")], p_name, prof, lock_fp, target_layer="L5", advance=False)
     assert r_osc["passed"] is False and r_osc["oscillation_detected"] is True
+
+
+def test_round10_overhaul_diagnose_crosswalk_ratchet_epochs_and_workbench_v2(tmp_path: pathlib.Path) -> None:
+    import hashlib
+    import sys
+    from aw_lint.overhaul import compute_structural_crosswalk, diagnose_manuscript_overhaul
+    from aw_lint.ratchet import init_ratchet_lock, rebaseline_ratchet_epoch, verify_and_advance_ratchet
+
+    wb_dir = pathlib.Path(__file__).resolve().parents[1] / "skills" / "paper-workbench" / "scripts"
+    if str(wb_dir) not in sys.path:
+        sys.path.insert(0, str(wb_dir))
+    from apply_decisions import apply_review_decisions, render_response_letter_tex
+    from build_review_html import canonical_review_sha256
+
+    v0_buried = (
+        "\\documentclass{article}\n\\title{A Study of Watermarks}\n\\begin{document}\n"
+        "\\begin{abstract}We study watermarks across text models.\\end{abstract}\n"
+        "\\section{Introduction}\nWatermarking is useful~\\citep{smith2024} with 92.4\\% power.\n"
+        "\\section{Preliminaries}\n" + ("Long background definitions before our method appears. " * 45) + "\n"
+        "\\section{Related Work}\n" + ("Extended chronological survey before core theorem. " * 45) + "\n"
+        "\\section{Core Estimator}\\label{sec:core}\n"
+        "\\begin{theorem}\\label{thm:main}For all $n \\ge 20$, power reaches 92.4\\%~\\citep{smith2024}.\\end{theorem}\n"
+        "\\section{Experiments}\nWe leave empirical comparison to future work.\n"
+        "\\end{document}\n"
+    )
+    diag = diagnose_manuscript_overhaul(v0_buried)
+    codes = {f["code"] for f in diag["findings"]}
+    assert "PACKAGING_WEAK_TITLE" in codes
+    assert "PACKAGING_NO_QUANT_ANCHOR" in codes
+    assert "BURIED_PUNCHLINE" in codes
+    assert "BLOATED_PRELIMINARIES" in codes
+    assert "EXPERIMENT_REDO_NEEDED" in codes
+    assert diag["recommend_phase1_overhaul"] is True
+
+    v1_reorg = (
+        "\\documentclass{article}\n\\title{Key-Reuse Restart: Stretching Watermark Horizon at Logarithmic Cost}\n"
+        "\\begin{document}\n"
+        "\\begin{abstract}Key-reuse restart achieves 95.8\\% power with 4.2x longer detection horizon.\\end{abstract}\n"
+        "\\section{Introduction}\nSee Section~\\ref{sec:core} and Theorem~\\ref{thm:main}~\\citep{smith2024}.\n"
+        "\\section{Core Estimator}\\label{sec:core}\n"
+        "\\begin{theorem}\\label{thm:main}For all $n \\ge 20$, power reaches 95.8\\%.\\end{theorem}\n"
+        "\\section{Experiments}\nMulti-seed evaluation achieves 95.8\\% power.\n"
+        "\\section{Related Work}\nConcise positioning.\n"
+        "\\end{document}\n"
+    )
+    cw = compute_structural_crosswalk(v0_buried, v1_reorg)
+    assert cw["valid"] is True
+    assert "formerly Section 4" in cw["label_crosswalk"]["sec:core"]["response_letter_locator"]
+
+    # Subtraction-safe L1 ratchet + epoch rebaseline/restore without oscillation penalty
+    p_name, prof = get_profile("ml-conference")
+    lock_p = tmp_path / "r10.lock.json"
+    init_ratchet_lock([lex_tex(v0_buried, "m.tex")], p_name, prof, lock_p)
+    # Cutting duplicate repetition of `\citep{smith2024}` in Theorem while keeping Intro citation passes L2!
+    v0_cut_dup = v0_buried.replace("92.4\\%~\\citep{smith2024}.", "92.4\\%.")
+    assert verify_and_advance_ratchet([lex_tex(v0_cut_dup, "m.tex")], p_name, prof, lock_p, target_layer="L2", advance=True)["passed"] is True
+    # Explicit archive restore starts Epoch 2 without oscillation failure!
+    reb = rebaseline_ratchet_epoch([lex_tex(v0_buried, "m.tex")], p_name, prof, lock_p, archive_id="snap-v0", operation="restore_archive")
+    assert reb["epoch"] == 2
+    assert verify_and_advance_ratchet([lex_tex(v0_buried, "m.tex")], p_name, prof, lock_p, target_layer="L1", advance=True)["passed"] is True
+
+    # aw.review/2 packaging_alternatives + selected_alternative + dry-run watermarked response letter + crosswalk locator
+    ms_fp = tmp_path / "main.tex"
+    ms_fp.write_text(v0_buried, encoding="utf-8")
+    ms_sha = hashlib.sha256(ms_fp.read_bytes()).hexdigest()
+    rev_v2 = {
+        "schema_version": "aw.review/2",
+        "review_id": "ov-rev-2",
+        "archive_id": "snap-v0",
+        "mode": "revise_and_resubmit",
+        "crosswalk": cw,
+        "sources": [{"path": "main.tex", "sha256": ms_sha}],
+        "comments": [{"id": "R1-1", "reviewer": "Reviewer 1", "verbatim": "Title is too vague and move Core Estimator earlier."}],
+        "proposals": [
+            {
+                "id": "P-TITLE",
+                "category": "structure",
+                "severity": "major",
+                "kind": "packaging_alternatives",
+                "title": "Replace generic title with specific mechanism title",
+                "target_label": "sec:core",
+                "addresses": ["R1-1"],
+                "why": "Front-load mechanism and scaling payoff.",
+                "alternatives": [
+                    {"id": "opt_a", "label": "Option A", "replacement": "\\title{Restart Watermarks for Streaming Text}"},
+                    {"id": "opt_b", "label": "Option B", "replacement": "\\title{Key-Reuse Restart: Stretching Watermark Horizon}"},
+                ],
+                "edits": [
+                    {
+                        "path": "main.tex",
+                        "anchor": {"before": "\\documentclass{article}\n", "target": "\\title{A Study of Watermarks}", "after": "\n\\begin{document}"},
+                        "replacement": "\\title{Restart Watermarks for Streaming Text}",
+                    }
+                ],
+            }
+        ],
+    }
+    rsha = canonical_review_sha256(rev_v2)
+    dec_v2 = {
+        "schema_version": "aw.decisions/1",
+        "review_id": "ov-rev-2",
+        "review_sha256": rsha,
+        "decisions": [{"proposal_id": "P-TITLE", "proposal_revision": 1, "verdict": "accept", "selected_alternative": "opt_b", "note": "Picked B"}],
+    }
+    dry_rec, _ = apply_review_decisions(rev_v2, dec_v2, project_root=tmp_path, apply_to_disk=False)
+    dry_letter = render_response_letter_tex(
+        rev_v2,
+        {"P-TITLE": dec_v2["decisions"][0]},
+        set(dry_rec["accepted_proposals"]),
+        is_applied=False,
+    )
+    assert "DRAFT PREVIEW" in dry_letter and "formerly Section 4" in dry_letter
+
+    app_rec, _ = apply_review_decisions(rev_v2, dec_v2, project_root=tmp_path, apply_to_disk=True)
+    assert app_rec["status"] == "applied"
+    assert "Key-Reuse Restart: Stretching Watermark Horizon" in ms_fp.read_text(encoding="utf-8")
+    final_letter = render_response_letter_tex(
+        rev_v2,
+        {"P-TITLE": dec_v2["decisions"][0]},
+        set(app_rec["accepted_proposals"]),
+        is_applied=True,
+    )
+    assert "DRAFT PREVIEW" not in final_letter and "formerly Section 4" in final_letter

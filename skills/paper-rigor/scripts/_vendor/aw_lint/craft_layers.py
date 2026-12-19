@@ -36,7 +36,7 @@ _SCOPED_QUANTIFIER_RE = re.compile(
     re.I,
 )
 _SCOPED_REL_RE = re.compile(r"(?:\\leq?\b|\\geq?\b|\\neq\b|\\approx\b|[<>]=?|=)")
-_SCOPED_NUM_RE = re.compile(r"(?<![A-Za-z_\\@])[-+]?(?:\d+\.\d+|\d+)(?:%)?")
+_SCOPED_NUM_RE = re.compile(r"(?<![A-Za-z0-9_\\@])[-+]?(?:\d+\.\d+|\d+)(?:%)?")
 _WORD_TOK_RE = re.compile(r"\b[A-Za-z]{3,}\b")
 
 _FORWARD_ANCHOR_RE = re.compile(
@@ -119,7 +119,8 @@ def _extract_statement_records(cleaned_tex: str) -> list[dict[str, Any]]:
         body = m.group("body")
         m_lbl = re.search(r"\\label\s*\{\s*([^{}\s]+)\s*\}", body)
         lbl = m_lbl.group(1) if m_lbl else ""
-        body_no_lbl = re.sub(r"\\label\s*\{[^{}]*\}", " ", body)
+        body_no_lbl = re.sub(r"\\(?:label|ref|eqref|Cref|cref|autoref)\s*\{[^{}]*\}", " ", body)
+        body_no_lbl = _CITE_CMD_ANY_RE.sub(" ", body_no_lbl)
         quants = [" ".join(q.lower().split()) for q in _SCOPED_QUANTIFIER_RE.findall(body_no_lbl)]
         rels = _SCOPED_REL_RE.findall(body_no_lbl)
         nums = _SCOPED_NUM_RE.findall(body_no_lbl)
@@ -145,7 +146,8 @@ def _extract_statement_records(cleaned_tex: str) -> list[dict[str, Any]]:
         body = r_m.group("body")
         m_lbl = re.search(r"\\label\s*\{\s*([^{}\s]+)\s*\}", body)
         lbl = m_lbl.group(1) if m_lbl else macro
-        body_no_lbl = re.sub(r"\\label\s*\{[^{}]*\}", " ", body)
+        body_no_lbl = re.sub(r"\\(?:label|ref|eqref|Cref|cref|autoref)\s*\{[^{}]*\}", " ", body)
+        body_no_lbl = _CITE_CMD_ANY_RE.sub(" ", body_no_lbl)
         quants = [" ".join(q.lower().split()) for q in _SCOPED_QUANTIFIER_RE.findall(body_no_lbl)]
         rels = _SCOPED_REL_RE.findall(body_no_lbl)
         nums = _SCOPED_NUM_RE.findall(body_no_lbl)

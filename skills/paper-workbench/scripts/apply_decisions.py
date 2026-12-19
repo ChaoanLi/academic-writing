@@ -100,9 +100,19 @@ def _tex_escape_plain(s: str) -> str:
     return "".join(repl.get(ch, ch) for ch in s)
 
 
-def render_response_letter_tex(review_obj: dict, decisions_map: dict[str, dict], applied_ids: set[str]) -> str:
+def render_response_letter_tex(
+    review_obj: dict,
+    decisions_map: dict[str, dict],
+    applied_ids: set[str],
+    is_applied: bool = True,
+    label_crosswalk: dict[str, dict] | None = None,
+) -> str:
     title = review_obj.get("title") or review_obj.get("project_id") or review_obj["review_id"]
-    lines = [
+    cw_map = label_crosswalk or ((review_obj.get("crosswalk") or {}).get("label_crosswalk")) or {}
+    lines = []
+    if not is_applied:
+        lines.append("% [DRAFT PREVIEW ONLY — NOT YET APPLIED TO MANUSCRIPT; RUN WITH --apply BEFORE SUBMISSION]")
+    lines.extend([
         "\\documentclass[11pt]{article}",
         "\\usepackage[margin=1in]{geometry}",
         "\\usepackage{amsmath,amssymb,booktabs,xcolor}",
@@ -111,10 +121,15 @@ def render_response_letter_tex(review_obj: dict, decisions_map: dict[str, dict],
         "\\setlength{\\parskip}{6pt}",
         "\\begin{document}",
         f"\\section*{{Response to Reviewers — {_tex_escape_plain(str(title))}}}",
+    ])
+    if not is_applied:
+        lines.append("\\textbf{\\textcolor{red}{[DRAFT PREVIEW — PATCHES NOT YET APPLIED TO MANUSCRIPT]}}")
+        lines.append("")
+    lines.extend([
         "We thank the editorial team and the reviewers for their constructive comments. "
         "Below we reproduce each comment verbatim and detail our technical response and manuscript revisions.",
         "",
-    ]
+    ])
     proposals_by_comment: dict[str, list[dict]] = {}
     for prop in review_obj.get("proposals", []):
         for cid in prop.get("addresses") or []:
@@ -138,6 +153,9 @@ def render_response_letter_tex(review_obj: dict, decisions_map: dict[str, dict],
                     f"{ed['path']}" + (f" ({ed['section_hint']})" if ed.get("section_hint") else "")
                     for ed in (p.get("edits") or [])
                 ]
+                tgt_lbl = (p.get("target_label") or "").strip()
+                if tgt_lbl and tgt_lbl in cw_map and cw_map[tgt_lbl].get("response_letter_locator"):
+                    locs.append(_tex_escape_plain(str(cw_map[tgt_lbl]["response_letter_locator"])))
                 loc_str = f" (Manuscript location: {', '.join(locs)}.)" if locs else ""
                 lines.append(f"\\textbf{{Response:}} {reply}{loc_str}")
                 note = " ".join(decisions_map.get(p["id"], {}).get("note", "").splitlines()).strip()
@@ -207,21 +225,38 @@ def apply_review_decisions(
         source_meta[norm_rel] = s_entry
 
     edits_by_file: dict[str, list[tuple[str, dict, str]]] = {}
+    effective_delta_props: list[dict] = []
     for p in accepted_props:
-        if p.get("kind") != "edit":
+        p_kind = p.get("kind")
+        if p_kind not in {"edit", "packaging_alternatives", "structural_overhaul"}:
+            continue
+        p_edits = p.get("edits") or []
+        if not p_edits:
             continue
         dec = decisions_map[p["id"]]
+        sel_alt_id = dec.get("selected_alternative")
+        alt_override_rep: str | None = None
+        eff_prop = dict(p)
+        if sel_alt_id:
+            alts = {a["id"]: a for a in (p.get("alternatives") or [])}
+            if sel_alt_id not in alts:
+                raise ValueError(f"Unknown selected_alternative {sel_alt_id!r} on proposal {p['id']}.")
+            alt_obj = alts[sel_alt_id]
+            alt_override_rep = alt_obj["replacement"]
+            if alt_obj.get("declared_deltas") is not None:
+                eff_prop["declared_deltas"] = alt_obj["declared_deltas"]
         custom_rep = dec.get("custom_replacement")
-        p_edits = p.get("edits") or []
-        if custom_rep is not None and len(p_edits) != 1:
-            raise ValueError(f"custom_replacement on {p['id']} is supported only for single-span proposals.")
+        override_rep = custom_rep if custom_rep is not None else alt_override_rep
+        if override_rep is not None and len(p_edits) != 1:
+            raise ValueError(f"custom_replacement / selected_alternative on {p['id']} is supported only for single-span proposals.")
+        effective_delta_props.append(eff_prop)
         for ed in p_edits:
             ed_fp = (root_res / ed["path"]).resolve()
             try:
                 norm_ed_rel = ed_fp.relative_to(root_res).as_posix()
             except ValueError as exc:
                 raise ValueError(f"Path traversal blocked: {ed['path']!r} escapes project root.") from exc
-            rep_str = custom_rep if custom_rep is not None else ed["replacement"]
+            rep_str = override_rep if override_rep is not None else ed["replacement"]
             edits_by_file.setdefault(norm_ed_rel, []).append((p["id"], ed, rep_str))
 
     staged_files: dict[pathlib.Path, tuple[bytes, bytes, str, str, str]] = {}
@@ -288,7 +323,7 @@ def apply_review_decisions(
             lex_fn = lex_tex if is_tex else lex_markdown
             b_docs.append(lex_fn(txt_b, rel_p))
             a_docs.append(lex_fn(txt_a, rel_p))
-        merged_deltas = _merge_declared_deltas([p for p in accepted_props if p.get("kind") == "edit"])
+        merged_deltas = _merge_declared_deltas(effective_delta_props)
         comp = compare_documents(b_docs, a_docs, declared_deltas=merged_deltas)
         if comp.has_integrity_changes:
             details = [f"{d.name}: -{d.removed} +{d.added}" for d in comp.diffs if d.changed]
@@ -370,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--receipt", help="Optional path to write receipt.json")
     parser.add_argument("--patch-out", help="Optional path to write unified .patch file")
     parser.add_argument("--response-letter", help="Optional path to generate point-by-point response_letter.tex")
+    parser.add_argument("--crosswalk", help="Optional aw.crosswalk/1.0 JSON path to annotate moved Theorem/Section locators")
     args = parser.parse_args(argv)
 
     do_apply = bool(args.apply and not args.dry_run)
@@ -407,7 +443,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.response_letter:
         dec_map = {d["proposal_id"]: d for d in decisions_obj.get("decisions", [])}
-        letter_tex = render_response_letter_tex(review_obj, dec_map, set(receipt["accepted_proposals"]))
+        cw_obj = (
+            json.loads(pathlib.Path(args.crosswalk).read_text(encoding="utf-8")).get("label_crosswalk")
+            if args.crosswalk
+            else None
+        )
+        letter_tex = render_response_letter_tex(
+            review_obj,
+            dec_map,
+            set(receipt["accepted_proposals"]),
+            is_applied=do_apply,
+            label_crosswalk=cw_obj,
+        )
         lo = pathlib.Path(args.response_letter)
         lo.parent.mkdir(parents=True, exist_ok=True)
         lo.write_text(letter_tex, encoding="utf-8")
