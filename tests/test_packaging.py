@@ -52,6 +52,8 @@ def test_markdown_relative_links_exist_across_repo():
     md_targets = list(SKILLS_ROOT.rglob("*.md")) + [
         REPO_ROOT / "README.md",
         REPO_ROOT / "README.zh-CN.md",
+        REPO_ROOT / "AGENTS.md",
+        REPO_ROOT / "CAPABILITIES.md",
         REPO_ROOT / "MIGRATION.md",
         REPO_ROOT / "CHANGELOG.md",
         REPO_ROOT / "docs" / "LAYERED_WRITING_CONSTRAINTS.md",
@@ -132,3 +134,38 @@ def test_readme_example_a_strictly_passes_evidence_comparator():
     """
     comp = compare_documents([lex_tex(before)], [lex_tex(after)])
     assert not comp.has_integrity_changes
+
+
+def test_capabilities_registry_matches_live_code_and_tests():
+    import importlib
+    import importlib.util
+
+    cap_path = REPO_ROOT / "CAPABILITIES.md"
+    assert cap_path.is_file()
+    rows = [ln for ln in cap_path.read_text(encoding="utf-8").splitlines() if ln.strip().startswith("| AW-")]
+    assert len(rows) >= 8
+    for row in rows:
+        cols = [c.strip().strip("`") for c in row.strip().strip("|").split("|")]
+        assert len(cols) == 5, f"Malformed row: {row}"
+        _aid, _desc, file_rel, sym_name, test_ref = cols
+        src_path = (REPO_ROOT / file_rel).resolve()
+        assert src_path.is_file(), f"Missing file {file_rel} declared in CAPABILITIES.md"
+        if "/aw_lint/" in file_rel.replace("\\", "/"):
+            mod = importlib.import_module(f"aw_lint.{src_path.stem}")
+        else:
+            spec = importlib.util.spec_from_file_location(f"_cap_{_aid.replace('-', '_')}", str(src_path))
+            assert spec is not None and spec.loader is not None
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = mod
+            spec.loader.exec_module(mod)
+        assert hasattr(mod, sym_name), f"Missing symbol {sym_name} in {file_rel}"
+
+        t_file_rel, t_fn = test_ref.split("::")
+        t_path = (REPO_ROOT / t_file_rel).resolve()
+        assert t_path.is_file(), f"Missing test file {t_file_rel} declared in CAPABILITIES.md"
+        t_spec = importlib.util.spec_from_file_location(f"_cap_t_{_aid.replace('-', '_')}", str(t_path))
+        assert t_spec is not None and t_spec.loader is not None
+        t_mod = importlib.util.module_from_spec(t_spec)
+        sys.modules[t_spec.name] = t_mod
+        t_spec.loader.exec_module(t_mod)
+        assert hasattr(t_mod, t_fn), f"Missing test {test_ref} declared in CAPABILITIES.md"

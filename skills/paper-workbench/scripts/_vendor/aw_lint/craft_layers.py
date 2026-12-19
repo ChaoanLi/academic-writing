@@ -452,4 +452,81 @@ def analyze_layered_craft(
                 "Non-anonymous GitHub/GitLab/HuggingFace URL in double-blind `ml-conference` main text; use `anonymous.4open.science` or supplementary zip upload unless preparing camera-ready/preprint.",
             )
 
+    # --- AW815: Related Work Author-by-Author Laundry-List Detector ---
+    rw_m = re.search(
+        r"\\(?:section|subsection)\*?\s*\{[^{}]*(?:related\s+work|prior\s+work|literature\s+review)[^{}]*\}(.*?)(?=\\section\*?\s*\{|\\appendix\b|\Z)",
+        main_body,
+        re.I | re.S,
+    )
+    if rw_m:
+        rw_body = rw_m.group(1)
+        lead_cite_re = re.compile(r"^\s*(?:\\citet|\\textcite|[A-Z][A-Za-z\-]+\s+et\s+al\.)")
+        rw_sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", " ".join(rw_body.split())) if len(s.split()) >= 6]
+        s_run = 0
+        max_s_run = 0
+        for s in rw_sents:
+            if lead_cite_re.search(s):
+                s_run += 1
+                max_s_run = max(max_s_run, s_run)
+            else:
+                s_run = 0
+        if max_s_run >= 4:
+            _emit(
+                rw_m.start(),
+                "AW815",
+                "REVIEW",
+                f"{max_s_run} consecutive author-led sentences",
+                "Related Work lists >=4 consecutive author-led sentences ('A did X. B did Y. C did Z.'); group prior work by Assumption/Mechanism School and state the regime boundary of each school.",
+            )
+
+    # --- AW816: Filler `"We conduct extensive experiments"` Contribution Bullet ---
+    for fm_exp in re.finditer(
+        r"\\item\s*(?:Finally,?\s*)?we\s+(?:conduct|perform|carry\s+out)\s+(?:extensive|comprehensive)\s+experiments[^.\n]*\.",
+        main_body,
+        re.I,
+    ):
+        if not _FORWARD_ANCHOR_RE.search(fm_exp.group(0)):
+            _emit(
+                fm_exp.start(),
+                "AW816",
+                "REVIEW",
+                fm_exp.group(0).strip()[:70],
+                "Filler contribution bullet ('We conduct extensive experiments...') wastes a primary contribution slot; state the sharpest quantitative empirical finding anchored to `Table~\\ref` / `\\Cref`.",
+            )
+
+    # --- AW817: Observational Causal-Verb Overclaim Without Identification Design ---
+    has_causal_id_design = bool(
+        re.search(
+            r"\b(?:randomized\s+(?:controlled|experiment|trial|assignment)|difference[- ]in[- ]differences|"
+            r"instrumental\s+variables?|two[- ]stage\s+least\s+squares|regression\s+discontinuity|"
+            r"potential\s+outcomes|do[- ]calculus|propensity\s+score|double\s+machine\s+learning)\b",
+            cleaned,
+            re.I,
+        )
+        or re.search(r"\b(?:RCT|DiD|DID|2SLS|RDD|DML)\b", cleaned)
+    )
+    has_obs_only = bool(re.search(r"\b(?:observational\s+(?:data|study|cohort)|cross[- ]sectional\s+survey)\b", main_body, re.I)) and not has_causal_id_design
+    if has_obs_only:
+        neg_pat = re.compile(
+            r"\b(?:not|no|cannot|can\s+not|never|neither|without|unable\s+to|fail(?:s|ed)?\s+to|do(?:es|id)?\s+not|rather\s+than\s+causal|non[- ]?causal)\b",
+            re.I,
+        )
+        causal_pat = re.compile(
+            r"\b(?:causally\s+(?:drives?|improves?|reduces?|increases?)|causal\s+effect\s+of|proves?\s+that\s+[A-Za-z0-9_ -]{2,30}\s+causes?)\b",
+            re.I,
+        )
+        for sent_m in re.finditer(r"[^.!?\n]+[.!?]?", main_body):
+            s_txt = sent_m.group(0)
+            cm_over = causal_pat.search(s_txt)
+            clause_pre = re.split(r"[,;:]", s_txt[: cm_over.start()])[-1][-40:] if cm_over else ""
+            if cm_over and not neg_pat.search(clause_pre):
+                _emit(
+                    sent_m.start() + cm_over.start(),
+                    "AW817",
+                    "WARNING",
+                    cm_over.group(0),
+                    "Manuscript describes observational/cross-sectional data without a causal identification design, yet asserts causal language; report associative/predictive estimands accurately.",
+                )
+                break
+
     return findings

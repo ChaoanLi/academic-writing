@@ -1,6 +1,6 @@
 {
   "schema": "aw.layered-constraints/1.0",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "design_paradigm": "LLVM PreservedAnalyses Pass Invalidation + Betterer Componentwise Monotonic Defect Ratchet + Two-Sided Peer-Calibrated Envelopes",
   "layers": [
     {
@@ -105,6 +105,9 @@
     {"id": "AW810", "layer": "L4", "kind": "MONO_DOWN", "summary": "`\\pm` uncertainty reported without specifying SD, SE, or CI and replication/seed count"},
     {"id": "AW812", "layer": "L5", "kind": "MONO_DOWN", "summary": "Forbidden spacing/layout tampering (`\\vspace{-...}`, `\\baselinestretch`, `\\linespread`, float skips, `geometry`)"},
     {"id": "AW813", "layer": "L5", "kind": "HARD_EQ", "summary": "Unresolved `??` / `[?]` LaTeX markers or forbidden opaque URL shorteners"},
-    {"id": "AW814", "layer": "L5", "kind": "MONO_DOWN", "summary": "Non-anonymous GitHub/GitLab/HuggingFace URL in double-blind conference main body"}
+    {"id": "AW814", "layer": "L5", "kind": "MONO_DOWN", "summary": "Non-anonymous GitHub/GitLab/HuggingFace URL in double-blind conference main body"},
+    {"id": "AW815", "layer": "L4", "kind": "MONO_DOWN", "summary": "Author-by-author Related Work laundry list (`A did X. B did Y.`) vs Assumption-School synthesis"},
+    {"id": "AW816", "layer": "L2", "kind": "MONO_DOWN", "summary": "Unanchored filler `'We conduct extensive experiments'` contribution bullet"},
+    {"id": "AW817", "layer": "L1", "kind": "MONO_DOWN", "summary": "Causal verb overclaim on observational/cross-sectional data lacking an identification design"}
   ]
 }

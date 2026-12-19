@@ -316,21 +316,108 @@ def verify_trace_manifest(manifest_path: pathlib.Path, project_root: pathlib.Pat
     return verdicts, macros
 
 
+EMPIRICAL_DESIGN_OBLIGATIONS: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
+    "did": (
+        ("parallel_trends_or_pretrend", re.compile(r"\b(?:parallel\s+trends?|pre[- ]?trends?|event[- ]?study|lead\s+coefficients?)\b", re.I)),
+        ("clustered_standard_errors", re.compile(r"\b(?:cluster(?:ed)?\s+standard\s+errors?|cluster[- ]?robust|wild\s+cluster)\b", re.I)),
+    ),
+    "iv": (
+        ("first_stage_strength", re.compile(r"\b(?:first[- ]?stage|F[- ]?stat(?:istic)?|Kleibergen[- ]?Paap|Cragg[- ]?Donald|weak\s+instrument)\b", re.I)),
+        ("exclusion_restriction", re.compile(r"\b(?:exclusion\s+restriction|exogeneity|monoton(?:icity|e))\b", re.I)),
+    ),
+    "rdd": (
+        ("bandwidth_sensitivity", re.compile(r"\b(?:bandwidth|Calonico|CCT|MSE[- ]?optimal|local\s+linear)\b", re.I)),
+        ("density_manipulation_test", re.compile(r"\b(?:McCrary|Cattaneo|manipulation\s+test|bunching|running\s+variable\s+density)\b", re.I)),
+    ),
+    "rct": (
+        ("randomization_or_balance", re.compile(r"\b(?:covariate\s+balance|random(?:ization|ly\s+assigned)|stratified|ITT|intent[- ]?to[- ]?treat)\b", re.I)),
+        ("attrition_or_compliance", re.compile(r"\b(?:attrition|non[- ]?compliance|missing(?:ness)?|drop[- ]?out)\b", re.I)),
+    ),
+}
+_CAUSAL_CLAIM_VERB_RE = re.compile(
+    r"\b(?:causally\s+(?:drives?|improves?|reduces?|increases?)|causal\s+effect\s+of|proves?\s+that\s+[A-Za-z0-9_ -]{2,35}\s+causes?)\b",
+    re.I,
+)
+_CAUSAL_NEGATION_RE = re.compile(
+    r"\b(?:not|no|cannot|can\s+not|never|neither|without|unable\s+to|fail(?:s|ed)?\s+to|do(?:es|id)?\s+not|rather\s+than\s+causal|non[- ]?causal)\b",
+    re.I,
+)
+_CAUSAL_DESIGN_PHRASE_RE = re.compile(
+    r"\b(?:randomized\s+(?:controlled|experiment|trial|assignment)|difference[- ]in[- ]differences|instrumental\s+variables?|"
+    r"two[- ]stage\s+least\s+squares|regression\s+discontinuity|potential\s+outcomes|do[- ]calculus|propensity\s+score|double\s+machine\s+learning)\b",
+    re.I,
+)
+_CAUSAL_DESIGN_ACRONYM_RE = re.compile(r"\b(?:RCT|DiD|DID|2SLS|RDD|DML)\b")
+
+
+def _has_causal_design_cue(text: str) -> bool:
+    return bool(_CAUSAL_DESIGN_PHRASE_RE.search(text) or _CAUSAL_DESIGN_ACRONYM_RE.search(text))
+
+
+def _has_unnegated_causal_overclaim(text: str) -> bool:
+    for sent in re.split(r"(?<=[.!?])\s+|\n\s*\n", text):
+        for cm in _CAUSAL_CLAIM_VERB_RE.finditer(sent):
+            clause_prefix = re.split(r"[,;:]", sent[: cm.start()])[-1][-40:]
+            if not _CAUSAL_NEGATION_RE.search(clause_prefix):
+                return True
+    return False
+
+
+def audit_empirical_design(tex_text: str, design: str = "auto") -> dict[str, object]:
+    """Check empirical causal-identification & reporting obligations (`Auto-Empirical-Research-Skills` standard)."""
+    clean = re.sub(r"(?<!\\)%.*", "", tex_text)
+    d = design.strip().lower()
+    if d == "auto":
+        if re.search(r"\b(?:difference[- ]in[- ]differences|staggered\s+adoption)\b", clean, re.I) or re.search(r"\b(?:DiD|DID)\b", clean):
+            d = "did"
+        elif re.search(r"\b(?:instrumental\s+variables?|two[- ]stage\s+least\s+squares)\b", clean, re.I) or re.search(r"\b2SLS\b", clean):
+            d = "iv"
+        elif re.search(r"\b(?:regression\s+discontinuity)\b", clean, re.I) or re.search(r"\bRDD\b", clean):
+            d = "rdd"
+        elif re.search(r"\b(?:randomized\s+controlled\s+trial|field\s+experiment)\b", clean, re.I) or re.search(r"\bRCT\b", clean):
+            d = "rct"
+        elif re.search(r"\b(?:observational\s+(?:data|study|cohort)|cross[- ]sectional\s+survey)\b", clean, re.I) and not _has_causal_design_cue(clean):
+            d = "observational"
+        else:
+            d = "theoretical"
+
+    missing_obligations: list[str] = []
+    for ob_name, ob_pat in EMPIRICAL_DESIGN_OBLIGATIONS.get(d, ()):
+        if not ob_pat.search(clean):
+            missing_obligations.append(ob_name)
+
+    causal_overclaim = False
+    if d == "observational" and _has_unnegated_causal_overclaim(clean) and not _has_causal_design_cue(clean):
+        causal_overclaim = True
+        missing_obligations.append("observational_causal_verb_restraint")
+
+    return {
+        "detected_or_requested_design": d,
+        "passed": len(missing_obligations) == 0,
+        "causal_overclaim_on_observational": causal_overclaim,
+        "missing_identification_obligations": missing_obligations,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Decimal-exact manuscript numerical provenance tracer.")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(description="Decimal-exact manuscript numerical provenance tracer & empirical design checker.")
     parser.add_argument("manuscript", help="Main .tex/.md manuscript path")
     parser.add_argument("--results", nargs="*", help="Result CSV/JSON files or directories for discovery scan")
     parser.add_argument("--manifest", help="Explicit trace.json selector manifest for certified verification")
+    parser.add_argument("--design", default="", choices=["", "auto", "theoretical", "rct", "did", "iv", "rdd", "observational"], help="Optional empirical causal-identification checklist")
     parser.add_argument("--project-root", default=".", help="Project root for resolving manifest paths (default: .)")
     parser.add_argument("--follow-inputs", action="store_true", help="Follow \\input and \\include in discovery mode")
     parser.add_argument("--exclude", nargs="*", default=[], help="Skip result files containing these substrings")
     parser.add_argument("--emit-macros", help="Write verified LaTeX \\newcommand macros to this .tex file")
-    parser.add_argument("--strict", action="store_true", help="Exit 1 on UNMATCHED, CONTRADICTED, AMBIGUOUS, UNBOUND, or SOURCE_MISSING")
+    parser.add_argument("--strict", action="store_true", help="Exit 1 on UNMATCHED, CONTRADICTED, AMBIGUOUS, UNBOUND, SOURCE_MISSING, or failed --design")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args(argv)
 
     macros: dict[str, str] = {}
     unres: list[str] = []
+    verdicts: list[TraceVerdict] = []
     if args.manifest:
         verdicts, macros = verify_trace_manifest(pathlib.Path(args.manifest), pathlib.Path(args.project_root))
     elif args.results:
@@ -340,9 +427,19 @@ def main(argv: list[str] | None = None) -> int:
             follow_inputs=args.follow_inputs,
             exclude=args.exclude,
         )
-    else:
-        print("Error: specify either --manifest <trace.json> or --results <dir/files>.", file=sys.stderr)
+    elif not args.design:
+        print("Error: specify --manifest <trace.json>, --results <dir/files>, or --design <design>.", file=sys.stderr)
         return 2
+
+    design_report: dict[str, object] | None = None
+    if args.design:
+        m_path = pathlib.Path(args.manuscript)
+        if args.follow_inputs and m_path.suffix.lower() in {".tex", ".ltx"}:
+            docs, _ = lex_file(m_path, follow_inputs=True)
+            m_txt = "\n".join(d.raw for d in docs)
+        else:
+            m_txt = m_path.read_text(encoding="utf-8", errors="ignore")
+        design_report = audit_empirical_design(m_txt, design=args.design)
 
     if args.emit_macros and macros:
         mp = pathlib.Path(args.emit_macros)
@@ -354,10 +451,16 @@ def main(argv: list[str] | None = None) -> int:
         mp.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     if args.json:
-        print(json.dumps({"schema_version": "1.0", "verdicts": [asdict(v) for v in verdicts]}, indent=2, ensure_ascii=False))
+        payload: dict[str, object] = {"schema_version": "1.1", "verdicts": [asdict(v) for v in verdicts]}
+        if design_report is not None:
+            payload["empirical_design_audit"] = design_report
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         for v in verdicts:
             print(f"[{v.status:<19s}] {v.item_id} {v.path} ({v.displayed}) — {v.detail}")
+        if design_report is not None:
+            st = "PASS" if design_report["passed"] else "REVIEW"
+            print(f"[DESIGN:{st:<11s}] {design_report['detected_or_requested_design']} — missing={design_report['missing_identification_obligations']}")
 
     bad_states = {"UNMATCHED", "CONTRADICTED", "AMBIGUOUS", "UNBOUND", "SOURCE_MISSING"}
     if args.strict:
@@ -365,6 +468,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: unresolved TeX inputs prevented full coverage: {unres}", file=sys.stderr)
             return 3
         if any(v.status in bad_states for v in verdicts):
+            return 1
+        if design_report is not None and not bool(design_report["passed"]):
             return 1
     return 0
 

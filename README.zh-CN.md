@@ -5,12 +5,12 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.3.0-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.4.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_大独立模块-1f5c4b?style=flat-square)](#四大核心-skill-模块)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_零第三方依赖-334155?style=flat-square)
 
-**[English](README.md)** · **简体中文** · **[先存档后破立生命周期大改指南](docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md)** · **[L0–L5 六层单调棘轮与双边约束手册](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[交互式审阅台示例](docs/demo/review.html)** · **[旧库合并迁移说明](MIGRATION.md)**
+**[English](README.md)** · **简体中文** · **[CI 强校验能力清单](CAPABILITIES.md)** · **[智能体工作流协议 (`AGENTS.md`)](AGENTS.md)** · **[先存档后破立生命周期大改指南](docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md)** · **[L0–L5 六层单调棘轮与双边约束手册](docs/LAYERED_WRITING_CONSTRAINTS.md)** · **[交互式审阅台示例](docs/demo/review.html)** · **[旧库合并迁移说明](MIGRATION.md)**
 
 </div>
 

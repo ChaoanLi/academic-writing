@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 - 2026-12-19
+
+- **Per-Library RNG, 6-Hyperparameter Reconciliation & AI-Toy Codebase Audit (`skills/code-release/scripts/release_audit.py`)**:
+  - Upgraded `CR104` to track RNG usage and seeding independently per library (`random`, `numpy`, `torch`, `R`), closing the loophole where `torch.manual_seed` masked unseeded `np.random` calls.
+  - Added `CR108` (6-hyperparameter paper-vs-code reconciliation across `learning_rate`, `batch_size`, `weight_decay`, `epochs`, `num_seeds`, `significance_alpha`), `CR109` (silent `except: pass` & synthetic dummy-data fallback inside exception handlers), `CR110` (leftover scratch `*_v2_final*` scripts), `CR111` (excessive AI restatement comments), and `CR205` (README emoji spam & dead placeholder badges).
+- **Empirical Causal-Identification Design Checks & Craft Rules `AW815`–`AW817` (`number_trace.py`, `craft_layers.py`)**:
+  - Added `--design {auto,theoretical,rct,did,iv,rdd,observational}` to `paper-rigor` (`number_trace.py`) verifying parallel-trends/clustering (`did`), first-stage strength/exclusion (`iv`), bandwidth/McCrary density (`rdd`), balance/attrition (`rct`), and observational causal-verb restraint.
+  - Added `AW815` (Related Work author-by-author laundry-list detector), `AW816` (unanchored filler `"We conduct extensive experiments"` contribution bullet), and `AW817` (causal overclaim on observational data without an identification design).
+- **`aw.review/2` CLI Compatibility & CI-Verified `CAPABILITIES.md` + `AGENTS.md`**:
+  - Enabled `build_review_html.py` CLI entrypoint to accept both `aw.review/1` and `aw.review/2` directly, and added CI-verified [`CAPABILITIES.md`](CAPABILITIES.md) and [`AGENTS.md`](AGENTS.md).
+
 ## 1.3.0 - 2026-12-19
 
 - **Two-Phase Overhaul vs. Polish Modes, Reverse-Outline & Structural Crosswalk (`aw_lint/overhaul.py`, [`docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md`](docs/LIFECYCLE_OVERHAUL_PLAYBOOK.md))**:

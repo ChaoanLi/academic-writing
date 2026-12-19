@@ -1022,8 +1022,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: review file not found: {r_path}", file=sys.stderr)
         return 3
     review_obj = json.loads(r_path.read_text(encoding="utf-8"))
-    if review_obj.get("schema_version") != "aw.review/1":
-        print(f"Error: expected schema_version 'aw.review/1', got {review_obj.get('schema_version')!r}", file=sys.stderr)
+    if review_obj.get("schema_version") not in ("aw.review/1", "aw.review/2"):
+        print(
+            f"Error: expected schema_version 'aw.review/1' or 'aw.review/2', got {review_obj.get('schema_version')!r}",
+            file=sys.stderr,
+        )
         return 2
 
     proj_root = pathlib.Path(args.project_root).resolve() if args.project_root else None

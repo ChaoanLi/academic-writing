@@ -1,6 +1,6 @@
 [project]
 name = "academic-writing-skill"
-version = "1.3.0"
+version = "1.4.0"
 description = "Four-skill suite for academic manuscripts: exposition & figure craft (academic-writing), interactive HTML diff & R&R workbench (paper-workbench), scientific & numerical rigor (paper-rigor), and JASA/NeurIPS reproducible code release (code-release)."
 readme = "README.md"
 license = { text = "MIT" }

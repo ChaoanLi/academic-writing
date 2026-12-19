@@ -1,7 +1,7 @@
 # Six-Layer Monotonic Ratchet & Two-Sided Writing Constraints (`L0`–`L5`)
 
 > **Generated deterministically from [`../constraints/layered_constraints.json`](../constraints/layered_constraints.json).**
-> Schema: `aw.layered-constraints/1.0` · Version: `1.2.0`
+> Schema: `aw.layered-constraints/1.0` · Version: `1.4.0`
 
 ## Why Layered Monotonic Editing Exists
 
@@ -105,6 +105,9 @@ Unconstrained multi-pass LLM editing causes **whack-a-mole regressions** and **o
 | `AW812` | `L5` | `MONO_DOWN` | Forbidden spacing/layout tampering (`\vspace{-...}`, `\baselinestretch`, `\linespread`, float skips, `geometry`) |
 | `AW813` | `L5` | `HARD_EQ` | Unresolved `??` / `[?]` LaTeX markers or forbidden opaque URL shorteners |
 | `AW814` | `L5` | `MONO_DOWN` | Non-anonymous GitHub/GitLab/HuggingFace URL in double-blind conference main body |
+| `AW815` | `L4` | `MONO_DOWN` | Author-by-author Related Work laundry list (`A did X. B did Y.`) vs Assumption-School synthesis |
+| `AW816` | `L2` | `MONO_DOWN` | Unanchored filler `'We conduct extensive experiments'` contribution bullet |
+| `AW817` | `L1` | `MONO_DOWN` | Causal verb overclaim on observational/cross-sectional data lacking an identification design |
 
 ---
 
