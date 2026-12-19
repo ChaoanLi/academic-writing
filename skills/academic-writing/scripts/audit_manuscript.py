@@ -28,6 +28,7 @@ from aw_lint.evidence import EvidenceComparison, compare_documents
 from aw_lint.lexer import lex_file
 from aw_lint.profiles import get_profile, load_profiles
 from aw_lint.rules import analyze_documents
+from aw_lint.tex_fingerprint import build_peer_tex_fingerprint, compare_candidate_to_peer_fingerprint
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -114,6 +115,7 @@ def _print_comparison(comp: EvidenceComparison, before_rep: dict, after_rep: dic
         ("Words / heading", fmt(bm["words_per_heading"]), fmt(am["words_per_heading"])),
         ("Subsubsections", str(bm["headings"]["subsubsection"]), str(am["headings"]["subsubsection"])),
         ("Paragraph headings", str(bm["headings"]["paragraph"]), str(am["headings"]["paragraph"])),
+        ("Scaffolding mass", str(bm.get("total_scaffolding_mass", "n/a")), str(am.get("total_scaffolding_mass", "n/a"))),
         ("Semicolons / 1k words", fmt(bm["semicolons_per_1k"], 2), fmt(am["semicolons_per_1k"], 2)),
         ("Em-dashes / 1k words", fmt(bm["emdashes_per_1k"], 2), fmt(am["emdashes_per_1k"], 2)),
         ("Flagged findings", str(len(before_rep["findings"])), str(len(after_rep["findings"]))),
@@ -176,6 +178,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", action="store_true", help="Compare BEFORE and AFTER manuscripts for evidence parity")
     parser.add_argument("--declared-deltas", help="Optional JSON file declaring authorized inventory deltas")
     parser.add_argument("--follow-inputs", action="store_true", help="Recursively follow \\input and \\include within project root")
+    parser.add_argument("--peer-tex-dir", help="Optional folder of K=3..15 matched accepted peer .tex sources/archives (e.g. reviews/peers/tex_src)")
+    parser.add_argument("--peer-fingerprint", help="Optional precomputed peer_tex_fingerprint.json baseline")
+    parser.add_argument("--save-peer-fingerprint", help="Optional path to save computed peer_tex_fingerprint.json")
+    parser.add_argument("--venue", default="target venue", help="Target venue label for peer .tex calibration directives (e.g. ICML, JASA)")
     parser.add_argument("--own-only", action="store_true", help="Hide findings inside protected (% aw:protect) ranges")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero on integrity diffs or newly introduced ERROR/WARNING findings")
     parser.add_argument("--fail-on-existing-warnings", action="store_true", help="In --compare --strict, also fail on pre-existing warnings")
@@ -185,6 +191,33 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     profile_name, profile = get_profile(args.profile)
+
+    def _discover_peer_sources(root_dir: pathlib.Path) -> list[pathlib.Path]:
+        children = sorted(root_dir.iterdir())
+        subdirs = [c for c in children if c.is_dir() and not c.name.startswith(".")]
+        archives = [c for c in children if c.is_file() and c.name.lower().endswith((".tar.gz", ".tgz", ".tar", ".gz"))]
+        tex_files = [c for c in children if c.is_file() and c.name.lower().endswith((".tex", ".ltx"))]
+        if subdirs or archives:
+            return subdirs + archives + tex_files
+        return tex_files
+
+    peer_fp: dict | None = None
+    if args.peer_fingerprint:
+        pf_path = pathlib.Path(args.peer_fingerprint)
+        if not pf_path.is_file():
+            print(f"Error: --peer-fingerprint file not found: {pf_path}", file=sys.stderr)
+            return EXIT_IO_OR_PARSE
+        peer_fp = json.loads(pf_path.read_text(encoding="utf-8"))
+    elif args.peer_tex_dir:
+        pt_dir = pathlib.Path(args.peer_tex_dir)
+        if not pt_dir.is_dir():
+            print(f"Error: --peer-tex-dir directory not found: {pt_dir}", file=sys.stderr)
+            return EXIT_IO_OR_PARSE
+        peer_fp = build_peer_tex_fingerprint(_discover_peer_sources(pt_dir), venue=args.venue)
+        if args.save_peer_fingerprint:
+            out_pf = pathlib.Path(args.save_peer_fingerprint)
+            out_pf.parent.mkdir(parents=True, exist_ok=True)
+            out_pf.write_text(json.dumps(peer_fp, indent=2, ensure_ascii=False), encoding="utf-8")
 
     try:
         if args.compare:
@@ -207,9 +240,16 @@ def main(argv: list[str] | None = None) -> int:
 
             b_docs, b_unres = lex_file(s_before, encoding=args.encoding, follow_inputs=args.follow_inputs)
             a_docs, a_unres = lex_file(s_after, encoding=args.encoding, follow_inputs=args.follow_inputs)
-            b_rep = analyze_documents(b_docs, profile_name, profile, b_unres)
-            a_rep = analyze_documents(a_docs, profile_name, profile, a_unres)
+            b_rep = analyze_documents(b_docs, profile_name, profile, b_unres, peer_fingerprint=peer_fp)
+            a_rep = analyze_documents(a_docs, profile_name, profile, a_unres, peer_fingerprint=peer_fp)
             comp = compare_documents(b_docs, a_docs, b_unres, a_unres, declared_deltas=declared_deltas)
+            displacement_info = None
+            if peer_fp is not None and b_docs and a_docs and a_docs[0].is_tex:
+                displacement_info = compare_candidate_to_peer_fingerprint(
+                    "\n".join(d.raw for d in a_docs),
+                    peer_fp,
+                    before_source="\n".join(d.raw for d in b_docs),
+                ).get("displacement_check")
 
             new_warn_counter = _finding_signatures(a_rep) - _finding_signatures(b_rep)
             has_new_warnings = sum(new_warn_counter.values()) > 0
@@ -239,10 +279,15 @@ def main(argv: list[str] | None = None) -> int:
                     ],
                     "before": b_rep,
                     "after": a_rep,
+                    "displacement_check": displacement_info,
                 }
                 print(json.dumps(payload, indent=2, ensure_ascii=False))
             else:
                 _print_comparison(comp, b_rep, a_rep)
+                if displacement_info and displacement_info.get("displacement_detected"):
+                    print(
+                        "[ALERT] Scaffolding displacement detected: removing \\paragraph headings while adding bold pseudo-headings/callouts kept total scaffolding mass elevated!"
+                    )
                 print()
                 _print_human_report(a_rep, own_only=args.own_only)
 
@@ -262,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: file not found: {raw_p}", file=sys.stderr)
                 return EXIT_IO_OR_PARSE
             docs, unres = lex_file(raw_p, encoding=args.encoding, follow_inputs=args.follow_inputs)
-            rep = analyze_documents(docs, profile_name, profile, unres)
+            rep = analyze_documents(docs, profile_name, profile, unres, peer_fingerprint=peer_fp)
             reports.append(rep)
             if unres:
                 any_unres = True

@@ -5,7 +5,7 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.0.1-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.1.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_大独立模块-1f5c4b?style=flat-square)](#四大核心-skill-模块)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_零第三方依赖-334155?style=flat-square)
@@ -103,8 +103,9 @@ review.json (aw.review/1) ──► build_review_html.py ──► review.html�
 ## CLI 审计工具与证据一致性门控
 
 ```bash
-# 1. 多文件 LaTeX 手稿全面词法与图表规范体检
+# 1. 多文件 LaTeX 手稿全面词法与图表规范体检（支持传入 --peer-tex-dir 直接用 5-10 篇同顶会同方向真实 .tex 源码实测校准，自动拦截“用力过猛”的小标题/设问/摘要公式！）
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile stats-journal --follow-inputs
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
 
 # 2. 工作区相对于 Git HEAD 的证据一致性门控（原生支持 git:<rev>:<path> 语法，校验公式/顺序/宏体/百分号/表格行绑定/逻辑量词）
 python skills/academic-writing/scripts/audit_manuscript.py --compare git:HEAD:main.tex main.tex --follow-inputs --strict

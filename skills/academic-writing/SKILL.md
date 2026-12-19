@@ -56,7 +56,7 @@ Infer the profile from `\documentclass` / `.sty` files or user context, and stat
 
 - `stats-journal` (default): *Annals of Statistics*, *JASA*, *Biometrika*, *JRSS-B*, *JMLR* (cohesive multi-paragraph subsections; avoid `\subsubsection` and decorative `\paragraph` headers).
 - `math-journal`: *SIAM*, *SIAM/ASA JUQ*, *Bernoulli*, pure and applied mathematics (theorem-dependency clarity and modular proofs).
-- `ml-conference`: *NeurIPS*, *ICML*, *ICLR*, *AISTATS*, *COLT* (allows scannable run-in `\paragraph{...}` headers and compact contribution lists within tight page limits).
+- `ml-conference`: *NeurIPS*, *ICML*, *ICLR*, *AISTATS*, *COLT* (allows functional `\paragraph{Datasets.}` locators in *Related Work* and *Experiments*, while keeping the *Abstract* free of undefined `$...$` formulas/asymptotics and keeping the *Introduction* as 4–5 cohesive paragraphs with at most one central question and one trailing `Contributions` block—never chopping the Intro into repeated `Why...` subheadings or `(Q1)/(Q2)` prompts).
 - `supplement`: Technical appendices and online supplements (allows fine-grained headings and step-by-step derivations).
 - `proposal`: NSF / NIH grant proposals (preserves forward-looking vision paired with concrete feasibility evidence).
 - `snippet`: Short pasted passages (disables document-level heading and punctuation ratios).
@@ -78,7 +78,7 @@ Load companion references on demand:
 - Never invent sufficient conditions, proof outlines that do not match the actual steps in the proof, asymptotic constants, or citations to make a paragraph sound complete. Leave a `[Triage]` note instead.
 
 ### 2. Cohesive structure, paragraph unity, and section flow
-- **Explicit 2–3 sentence core contribution**: Make the paper's primary contribution unmistakable in 2–3 plain sentences in both Abstract and Introduction—never force readers to guess. Keep low-level method weeds (hyperparameters, dataset split versions, unintroduced notation) out of the Introduction.
+- **Explicit 2–3 sentence core contribution & plain-text-safe Abstract**: Make the paper's primary contribution unmistakable in 2–3 plain sentences in both Abstract and Introduction—never force readers to guess. Keep the Abstract free of undefined `$...$` symbols and asymptotic notation (`\Theta(...)`, `\Omega(...)`, Greek parameters) so cold readers never stall and OpenReview/arXiv plain-text crawlers render cleanly; state scaling laws in plain English paired with concrete numbers. Keep low-level method weeds (hyperparameters, dataset split versions, unintroduced notation) out of the Introduction, develop the Introduction as 4–5 continuous linked paragraphs (never line-1 subheadings, repeated `Why...` tofu blocks, or `(Q1)/(Q2)` rhetorical question barrages), and avoid ChatGPT-style mid-sentence `\textbf{...}` phrase highlighting in body prose.
 - **One point per paragraph**: Aim for substantive 5–8 line paragraphs where a reader can summarize each paragraph in one short sentence. Merge 1–2 line stub paragraphs, split multi-topic walls of text, and apply the exact same paragraph and layout rigor to the Appendix (adding a hyperlinked contents list when an Appendix exceeds ~5 pages, and never leaving an Appendix section as a bare figure/table without prose).
 - **Concise, specific headings**: In journal prose (`stats-journal`, `math-journal`), group related paragraphs under concise `\section` and `\subsection` headings (1–5 words) naming concrete mathematical objects or analytical questions (`Bias and variance`, `Where Does Coverage Degrade?`) rather than vague labels (`Analysis`) or rhetorical slogans. Never leave a lone `\subsection` inside a `\section`.
 - **Conclusions go beyond the Abstract**: Never write a Conclusion that merely paraphrases the Abstract; add synthesis, boundary implications, or concrete open directions (e.g., `Conclusion and Discussion`).
@@ -105,6 +105,8 @@ Load companion references on demand:
 1. **Pre-check**: Resolve `scripts/audit_manuscript.py` relative to the directory containing this `SKILL.md`, and run it with Python 3 when editing or auditing files on disk:
    ```bash
    python "<skill-dir>/scripts/audit_manuscript.py" "<manuscript.tex>" --profile stats-journal --follow-inputs
+   # When 3-10 matched target-venue peer .tex sources/archives exist (e.g. reviews/peers/tex_src/), pass --peer-tex-dir so empirical peer section norms override generic defaults:
+   python "<skill-dir>/scripts/audit_manuscript.py" "<manuscript.tex>" --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
    ```
    Save a pre-edit copy outside the Git working tree (or compare against the original text) when modifying manuscript files in place.
 2. **Triage structural issues**: Consult [references/structural-triage.md](references/structural-triage.md) whenever murky or defensive prose points to:

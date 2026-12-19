@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 
 from .lexer import CITE_TOK, CODE_TOK, DISPLAY_TOK, FOOT_TOK, INLINE_TOK, XREF_TOK, HeadingSpan, LexedDocument
 from .profiles import load_standard_terms
+from .tex_fingerprint import compare_candidate_to_peer_fingerprint, extract_tex_structural_features
 
 ABBREV_RE = re.compile(
     r"(?:"
@@ -213,6 +214,7 @@ def analyze_documents(
     profile_name: str,
     profile: dict,
     unresolved_inputs: list[str] | None = None,
+    peer_fingerprint: dict | None = None,
 ) -> dict:
     std_terms = load_standard_terms()
     findings: list[Finding] = []
@@ -660,6 +662,127 @@ def analyze_documents(
                 )
             )
 
+    # Section-aware anti-over-steering & optional empirical peer `.tex` cohort calibration (AW701..AW710)
+    tex_fp_rec: dict | None = None
+    peer_cal_rep: dict | None = None
+    if docs and docs[0].is_tex and profile.get("enable_document_metrics", True) and profile_name not in {"supplement", "proposal", "snippet"}:
+        combined_raw_tex = "\n".join(d.raw for d in docs)
+        tex_fp_rec = extract_tex_structural_features(combined_raw_tex, doc_id=docs[0].path)
+        tf = tex_fp_rec["features"]
+
+        # Static section-aware guardrails (active even before peer .tex cohort is supplied; suppressed if peer LOO marks author_choice)
+        peer_feats = (peer_fingerprint or {}).get("features") or {}
+
+        def _peer_allows_as_author_choice(fid: str) -> bool:
+            p_inf = peer_feats.get(fid)
+            if not p_inf or int(p_inf.get("k_observed", 0)) < 4:
+                return False
+            return p_inf.get("norm") == "author_choice" or float(tf[fid]) <= float(p_inf.get("max", 0))
+
+        abs_max_cm = int(profile.get("abstract_max_complex_math", 2))
+        if (
+            (int(tf["f02_abs_complex_math"]) > abs_max_cm or int(tf["f03_abs_display_math"]) >= 1 or int(tf["f01_abs_inline_math"]) >= 4)
+            and not _peer_allows_as_author_choice("f01_abs_inline_math")
+        ):
+            findings.append(
+                Finding(
+                    "AW701",
+                    "REVIEW",
+                    "OWN",
+                    docs[0].path,
+                    1,
+                    1,
+                    f"abstract math={int(tf['f01_abs_inline_math'])} (symbolic={int(tf['f02_abs_complex_math'])})",
+                    "Abstract contains multiple symbolic/asymptotic LaTeX formulas; spell rates out in plain English + numbers for cold readers and OpenReview plain-text safety.",
+                )
+            )
+
+        intro_max_h = int(profile.get("intro_max_runin_headings", 2))
+        intro_runins = int(tf["f05_intro_paragraph_headings"]) + int(tf["f06_intro_pseudo_bold_headings"])
+        anaph_run = int(tf["f08_intro_anaphoric_heading_run"])
+        line1_h = int(tf["f07_intro_line1_heading"])
+        if (
+            (intro_runins > intro_max_h or anaph_run >= 2 or (line1_h == 1 and intro_runins >= 2))
+            and not _peer_allows_as_author_choice("f05_intro_paragraph_headings")
+        ):
+            findings.append(
+                Finding(
+                    "AW702",
+                    "WARNING" if (anaph_run >= 3 or intro_runins >= 4) else "REVIEW",
+                    "OWN",
+                    docs[0].path,
+                    1,
+                    1,
+                    f"intro run-ins={intro_runins}, anaphoric_run={anaph_run}",
+                    "Introduction subheading/bold-label fragmentation (e.g. repeated 'Why...' or line-1 headings); prefer 4-5 cohesive paragraphs plus at most one final Contributions block.",
+                )
+            )
+
+        intro_max_q = int(profile.get("intro_max_questions", 2))
+        intro_qs = int(tf["f09_intro_question_marks"])
+        intro_ql = int(tf["f10_intro_explicit_q_labels"])
+        if (intro_qs > intro_max_q or (intro_ql >= 2 and intro_qs >= 2)) and not _peer_allows_as_author_choice("f09_intro_question_marks"):
+            findings.append(
+                Finding(
+                    "AW703",
+                    "REVIEW",
+                    "OWN",
+                    docs[0].path,
+                    1,
+                    1,
+                    f"intro '?'={intro_qs}, Q-labels={intro_ql}",
+                    "Elevated rhetorical questions / (Q1)/(Q2) prompts in Introduction; fold prompts into calm declarative claims (retaining at most 1 central question).",
+                )
+            )
+
+        mid_b = int(tf["f13_body_mid_sentence_bold"])
+        boxes = int(tf["f14_body_takeaway_labels"]) + int(tf["f15_body_callout_boxes"])
+        if (mid_b >= 3 or boxes >= 3) and not _peer_allows_as_author_choice("f13_body_mid_sentence_bold"):
+            findings.append(
+                Finding(
+                    "AW704",
+                    "REVIEW",
+                    "OWN",
+                    docs[0].path,
+                    1,
+                    1,
+                    f"mid-sentence bold={mid_b}, callouts/boxes={boxes}",
+                    "Frequent mid-sentence \\textbf{...} phrase bolding or Takeaway callout boxes; reserve \\emph{...} for defined terms and let topic sentences carry emphasis.",
+                )
+            )
+
+        promo_thm = int(tf["f20_theory_promotional_thm_titles"])
+        if promo_thm >= 1:
+            findings.append(
+                Finding(
+                    "AW705",
+                    "WARNING",
+                    "OWN",
+                    docs[0].path,
+                    1,
+                    1,
+                    f"{promo_thm} promotional theorem title(s)",
+                    "Theorem optional title contains promotional marketing adjectives; name the mathematical object or bound neutrally.",
+                )
+            )
+
+        if peer_fingerprint is not None:
+            peer_cal_rep = compare_candidate_to_peer_fingerprint(combined_raw_tex, peer_fingerprint)
+            for direc in peer_cal_rep.get("directives") or []:
+                sev = "WARNING" if direc.get("severity") == "HIGH" else "REVIEW"
+                findings.append(
+                    Finding(
+                        "AW710",
+                        sev,
+                        "OWN",
+                        docs[0].path,
+                        1,
+                        1,
+                        f"peer-tex:{direc['group']}",
+                        direc["directive_en"],
+                    )
+                )
+
     scount = len(all_sent_lens)
     avg_slen = (sum(all_sent_lens) / scount) if scount > 0 else None
     std_slen = (
@@ -700,6 +823,9 @@ def analyze_documents(
             "citations_unique": len(all_cites_unique),
             "labels_total": sum(all_labels.values()),
             "labels_unique": len(all_labels),
+            "total_scaffolding_mass": tex_fp_rec["total_scaffolding_mass"] if tex_fp_rec else None,
         },
+        "tex_fingerprint": tex_fp_rec,
+        "peer_calibration": peer_cal_rep,
         "findings": [f.to_dict() for f in findings],
     }

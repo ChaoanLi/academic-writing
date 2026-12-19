@@ -5,7 +5,7 @@
 <br>
 
 [![CI](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaoanLi/academic-writing/actions/workflows/ci.yml)
-&nbsp;[![version](https://img.shields.io/badge/version-1.0.1-1f5c4b?style=flat-square)](CHANGELOG.md)
+&nbsp;[![version](https://img.shields.io/badge/version-1.1.0-1f5c4b?style=flat-square)](CHANGELOG.md)
 &nbsp;[![skills](https://img.shields.io/badge/skills-4_standalone_modules-1f5c4b?style=flat-square)](#four-skills-in-one-suite)
 &nbsp;[![license](https://img.shields.io/badge/license-MIT-1f5c4b?style=flat-square)](LICENSE)
 &nbsp;![python](https://img.shields.io/badge/python-3.10%2B_%C2%B7_stdlib_only-334155?style=flat-square)
@@ -97,6 +97,7 @@ Full walkthroughs are in [`examples/before-after-walkthrough.md`](examples/befor
 | Unanchored *"under mild conditions"* (`AW204`), unbacked *"commonly assumed"* (`AW209`), contractions (`AW208`) | Verifying theorem proof correctness and extracting standalone lemmas (`AW501`–`502`) |
 | Dialect-aware `\citep`/`\parencite` subject grammar & citation spacing (`AW210`), symbol-start sentences (`AW401`), prose quantifiers (`AW402`) | Deciding reasoned dispositions (`Agree`, `Scope`, or `Decline with Evidence`) on referee requests |
 | Vertical table rules (`AW601`), journal raster figures (`AW602`), telegraphic captions (`AW603`), unreferenced or bare-float sections (`AW604`–`605`) | Approving any intentional numeric, formula, or scope delta in `decisions.json` |
+| **Section-aware anti-over-steering & peer `.tex` calibration (`AW701`–`AW710`)**: Abstract symbolic/asymptotic math overload, Intro `Why...` subheading / bold-label fragmentation, `(Q1)/(Q2)` rhetorical question spam, mid-sentence `\textbf{...}` highlighting, promotional theorem titles, and small-$K$ matched-peer `.tex` cohort outlier overrides (`--peer-tex-dir`) + anti-displacement scaffolding mass | Deciding when a genuine reader need justifies keeping an unusual structural choice |
 | Contextual `--compare` parity (citations, labels, math tokens & display order, `%` units, macro bodies, `tabular` row bindings, logical qualifiers, protected text) | Confirming JASA ACS / NeurIPS reproducibility checklists (`CR101`–`CR204`) and double-blind `.zip` release |
 
 ---
@@ -136,8 +137,9 @@ Copy any or all folders under [`skills/`](skills/) (`academic-writing`, `paper-w
 ## CLI auditors and evidence-parity gate
 
 ```bash
-# 1. Audit a multi-file LaTeX manuscript
+# 1. Audit a multi-file LaTeX manuscript (optionally calibrating directly against K=5..10 matched accepted peer .tex sources!)
 python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile stats-journal --follow-inputs
+python skills/academic-writing/scripts/audit_manuscript.py main.tex --profile ml-conference --follow-inputs --peer-tex-dir reviews/peers/tex_src --venue ICML
 
 # 2. Compare working tree against Git HEAD (supports git:<rev>:<path> natively!)
 python skills/academic-writing/scripts/audit_manuscript.py --compare git:HEAD:main.tex main.tex --follow-inputs --strict

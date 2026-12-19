@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 - 2026-12-19
+
+- **Empirical Peer `.tex` Source Fingerprinting & Anti-Over-Steering Engine (`aw_lint/tex_fingerprint.py`, `AW701`–`AW710`)**:
+  - Added a 23-feature section-scoped LaTeX `.tex` structural extractor (`Abstract`, `Introduction` + `Contributions`, `Related Work`, `Method/Theory`, `Experiments`, `Discussion`) supporting `.tex` projects, unpacked arXiv directories (`00README` aware), and bounded `.tar.gz`/`.gz` e-print archives (`--peer-tex-dir` / `--peer-fingerprint`).
+  - Added small-$K$ ($K=3\text{--}15$) zero-inflation-safe order-statistic + exposure-adjusted Gamma-Poisson outlier detection with **Leave-One-Out (LOO) peer self-calibration** (`author_choice` downgrade when real peers are split) so empirical peer `.tex` distributions dynamically override generic static profile allowances per section (`AW710`) and emit 4-part qualitative editorial directives.
+  - Added section-aware static anti-over-steering guardrails (`AW701` Abstract symbolic/asymptotic math & OpenReview plain-text safety while exempting standard statistical idioms like `$t$-statistic`; `AW702` Introduction `\paragraph`/bold-pseudo-heading tofu-chopping, line-1 headings, and repeated `Why...` chains; `AW703` Introduction `(Q1)/(Q2)` & rhetorical-question spam; `AW704` mid-sentence `\textbf{...}` phrase highlighting & `Takeaway` callout boxes; `AW705` promotional marketing adjectives in theorem optional titles) plus `--compare` **total scaffolding mass anti-displacement tracking**.
+
 ## 1.0.0 - 2026-12-18
 
 - **Consolidated 4-Skill Suite**: Expanded `ChaoanLi/academic-writing` into a self-contained four-skill suite (see [`MIGRATION.md`](MIGRATION.md)):
