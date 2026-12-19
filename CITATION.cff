@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "academic-writing: Manuscript Exposition, Interactive Revision Workbench, Scientific Rigor, and Reproducibility Skills"
+message: "If you use this software or skill suite in academic work, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Li
+    given-names: Chaoan
+repository-code: "https://github.com/ChaoanLi/academic-writing"
+url: "https://github.com/ChaoanLi/academic-writing"
+license: MIT
+version: "1.5.1"
+date-released: "2026-12-19"
+keywords:
+  - academic-writing
+  - latex
+  - peer-review
+  - reproducibility
+  - statistics
+  - uncertainty-quantification
+  - machine-learning

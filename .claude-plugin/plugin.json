@@ -1,0 +1,21 @@
+{
+  "name": "academic-writing",
+  "description": "Four-skill suite for mathematical, statistical, UQ, and ML manuscripts: exposition & figure craft (academic-writing), interactive HTML diff & R&R workbench (paper-workbench), numerical/visual/code rigor verification (paper-rigor), and JASA/NeurIPS reproducibility & double-blind release (code-release).",
+  "version": "1.5.1",
+  "author": {
+    "name": "Chaoan Li"
+  },
+  "homepage": "https://github.com/ChaoanLi/academic-writing",
+  "repository": "https://github.com/ChaoanLi/academic-writing",
+  "license": "MIT",
+  "keywords": [
+    "academic-writing",
+    "latex",
+    "paper-revision",
+    "reproducibility",
+    "statistics",
+    "mathematics",
+    "uncertainty-quantification",
+    "machine-learning"
+  ]
+}

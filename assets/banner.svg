@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" role="img" aria-label="academic-writing: mathematical exposition, evidence-locked editing, and structural diagnostics for LaTeX and Markdown manuscripts">
+  <rect x="3" y="3" width="1194" height="384" rx="18" fill="#f7f6f2" stroke="#dedbd2" stroke-width="2"/>
+  <rect x="3" y="3" width="12" height="384" rx="6" fill="#1f5c4b"/>
+
+  <text x="68" y="88" font-family="Georgia, 'Times New Roman', serif" font-size="52" font-weight="700" fill="#181816">academic-writing</text>
+  <rect x="520" y="54" width="112" height="34" rx="8" fill="#e5efe9" stroke="#b9d4c7" stroke-width="1.2"/>
+  <text x="576" y="77" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600" fill="#1f5c4b">.tex / .md</text>
+
+  <text x="70" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" fill="#4e4b44">
+    Mathematical exposition, evidence-locked revision, and structural triage for Stats, Math, UQ &amp; ML papers.
+  </text>
+
+  <!-- BEFORE CARD -->
+  <rect x="68" y="168" width="490" height="182" rx="14" fill="#fdf0ef" stroke="#efc6c2" stroke-width="1.5"/>
+  <text x="94" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" letter-spacing="2.2" fill="#b0372e">AI DRAFT FATIGUE</text>
+  <text x="94" y="236" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#7c3f3a">\subsubsection{Dual-Stage Paradigm}</text>
+  <text x="94" y="268" font-family="Georgia, 'Times New Roman', serif" font-size="18" fill="#6e433f">"It is worth noting... — moreover; ..."</text>
+  <text x="94" y="300" font-family="Georgia, 'Times New Roman', serif" font-size="18" fill="#6e433f">80-line algebra wall with colliding symbols</text>
+  <text x="94" y="330" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-style="italic" fill="#9c423b">Defensive excuses masking missing checks</text>
+
+  <!-- ARROW -->
+  <text x="595" y="268" text-anchor="middle" font-family="Georgia, serif" font-size="44" fill="#1f5c4b">&#8594;</text>
+
+  <!-- AFTER CARD -->
+  <rect x="642" y="168" width="490" height="182" rx="14" fill="#ebf4ef" stroke="#bcd9ca" stroke-width="1.5"/>
+  <text x="668" y="202" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" letter-spacing="2.2" fill="#1f5c4b">CALIBRATED &amp; VERIFIED</text>
+  <text x="668" y="236" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="600" fill="#1d382f">Cohesive prose, fixed technical referents</text>
+  <text x="668" y="268" font-family="Georgia, 'Times New Roman', serif" font-size="18" fill="#28473d">Assumptions interpreted; proofs signposted</text>
+  <text x="668" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#1f5c4b">[Triage] Notation · Proof · Patch Expts</text>
+  <text x="668" y="330" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#2f6655">--compare: 100% math, cite &amp; number lock</text>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "academic-writing",
+  "version": "1.5.1",
+  "description": "Four-skill suite for mathematical, statistical, UQ, and ML manuscripts: exposition & figure craft (academic-writing), interactive HTML diff & R&R workbench (paper-workbench), numerical/visual/code rigor verification (paper-rigor), and JASA/NeurIPS reproducibility & double-blind release (code-release).",
+  "author": {
+    "name": "Chaoan Li"
+  },
+  "homepage": "https://github.com/ChaoanLi/academic-writing",
+  "repository": "https://github.com/ChaoanLi/academic-writing",
+  "license": "MIT"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "academic-writing",
+  "owner": {
+    "name": "Chaoan Li"
+  },
+  "metadata": {
+    "description": "Academic manuscript writing, interactive HTML review & R&R workbench, numerical/code rigor verification, and JASA/NeurIPS reproducible code release.",
+    "version": "1.5.0"
+  },
+  "plugins": [
+    {
+      "name": "academic-writing",
+      "source": "./",
+      "description": "Four standalone skills: academic-writing, paper-workbench, paper-rigor, and code-release.",
+      "version": "1.5.1",
+      "category": "productivity"
+    }
+  ]
+}
