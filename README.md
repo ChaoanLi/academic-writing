@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Unified into [`ChaoanLi/PaperArsenal`](https://github.com/ChaoanLi/PaperArsenal)** — All 4 skills in `academic-writing` (`academic-writing`, `paper-workbench`, `paper-rigor`, `code-release`) plus `peer-anchor` and the autonomous research engine (`arsenal top` SSH TUI, `arsenal serve`, and Socratic onboarding) are now actively maintained in a single flagship repository: **[github.com/ChaoanLi/PaperArsenal](https://github.com/ChaoanLi/PaperArsenal)** · **[Interactive Showcase](https://chaoanli.github.io/PaperArsenal/)**.
+
 <div align="center">
 
 <img src="assets/banner.svg" alt="academic-writing: manuscript exposition, interactive HTML revision workbench, scientific rigor, and JASA/NeurIPS code reproducibility" width="880">

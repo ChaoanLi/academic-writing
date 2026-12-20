@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **已统一升级并入旗舰总仓 [`ChaoanLi/PaperArsenal`](https://github.com/ChaoanLi/PaperArsenal)** —— 本仓库的全部 4 个技能（`academic-writing`、`paper-workbench`、`paper-rigor`、`code-release`）与 `peer-anchor` 及全闭环自主科研引擎（`arsenal top` SSH 终端看板、`arsenal serve`、苏格拉底式对话对齐）现已合并至单一旗舰仓库持续维护：**[github.com/ChaoanLi/PaperArsenal](https://github.com/ChaoanLi/PaperArsenal)** · **[在线交互展示](https://chaoanli.github.io/PaperArsenal/)**。
+
 <div align="center">
 
 <img src="assets/banner.svg" alt="academic-writing：数学、统计、不确定性量化与机器学习论文写作、交互式 HTML 审阅返修、数据严谨性核查与代码复现套件" width="880">
